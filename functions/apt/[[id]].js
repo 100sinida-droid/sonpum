@@ -37,6 +37,26 @@ const ymd = d => '20' + d.slice(0, 2) + '.' + d.slice(2, 4) + '.' + d.slice(4, 6
 const gu = c => c.loc.split(' ').filter(w => /[시군구]$/.test(w)).join(' ');
 const dong = c => c.loc.split(' ').filter(w => /[동읍면가리]$/.test(w)).pop() || '';
 const pyeong = a => Math.round(a / 3.3058);
+const areaKey = c => c.sido + ' ' + gu(c);
+const areaSlug = k => k.replace(/ /g, '-');
+const areaName = k => { const [s, ...r] = k.split(' '); return (SIDO[s] || s) + ' ' + r.join(' '); };
+const shortArea = k => k.split(' ').slice(1).join(' ');
+const chgOf = c => { const s = c.series; if (s.length < 6 || !s[0].p) return null; return (s[s.length - 1].p - s[0].p) / s[0].p * 100; };
+const lastP = c => c.series.length ? c.series[c.series.length - 1].p : 0;
+const pct = v => (v >= 0 ? '+' : '') + v.toFixed(1) + '%';
+const ago = t => { const d = (Date.now() - t) / 864e5; return d < 1 ? '오늘' : d < 30 ? Math.floor(d) + '일 전' : new Date(t + 9 * 3600e3).toISOString().slice(0, 10); };
+
+async function cxPosts(env, id) {
+  if (!env.DB) return [];
+  try {
+    const posts = (await env.DB.prepare('SELECT id, cat, nick, title, body, created, comments FROM posts WHERE hidden = 0 AND cx = ? ORDER BY id DESC LIMIT 10').bind(id).all()).results;
+    if (!posts.length) return [];
+    const ids = posts.map(p => p.id);
+    const cm = (await env.DB.prepare(`SELECT post_id, nick, body, created FROM comments WHERE hidden = 0 AND post_id IN (${ids.map(() => '?').join(',')}) ORDER BY id`).bind(...ids).all()).results;
+    posts.forEach(p => { p.cmts = cm.filter(c => c.post_id === p.id).slice(0, 5); });
+    return posts;
+  } catch (e) { return []; }
+}
 
 const CSS = `*{box-sizing:border-box}body{margin:0;font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#f6f6f8;color:#1b1b22;line-height:1.65}
 a{color:#e8364a}header{background:#15151b;color:#fff;padding:14px 20px}header a{color:#fff;text-decoration:none;font-weight:800}
@@ -56,10 +76,16 @@ function page({ title, desc, canonical, body, ld }) {
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>${CSS}</style>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` : ''}</head>
 <body><header><a href="/">🏠 손품협회</a> <span style="opacity:.6;font-size:13px;margin-left:6px">수도권 아파트 실거래가·랜선 임장</span></header><main>${body}</main>
-<footer>실거래 자료: 국토교통부 실거래가 공개시스템 · 손품협회는 공개 자료를 정리해 보여 주는 서비스이며 투자 권유가 아닙니다.<br><a href="/apt/">수도권 아파트 단지 전체 목록</a> · <a href="/">손품협회 홈</a></footer></body></html>`;
+<footer>실거래 자료: 국토교통부 실거래가 공개시스템 · 손품협회는 공개 자료를 정리해 보여 주는 서비스이며 투자 권유가 아닙니다.<br><a href="/apt/">수도권 아파트 단지 전체 목록</a> · <a href="/">손품협회 홈</a></footer><script>(function(){try{if(localStorage.getItem('sonpum_admin'))return;var v=localStorage.getItem('sonpum_vid');if(!v){try{v=(JSON.parse(localStorage.getItem('sonpum_v1'))||{}).vid}catch(e){}}if(!v){v=Math.random().toString(36).slice(2,10)+Date.now().toString(36)}localStorage.setItem('sonpum_vid',v);
+var sid=sessionStorage.getItem('sp_sid');if(!sid){sid=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);sessionStorage.setItem('sp_sid',sid)}
+var pg=decodeURIComponent(location.pathname),T=Date.now();function S(o,b){o.vid=v;o.sid=sid;var j=JSON.stringify(o);if(b&&navigator.sendBeacon){navigator.sendBeacon('/api/track',new Blob([j],{type:'application/json'}));return}fetch('/api/track',{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:j}).catch(function(){})}
+if(!sessionStorage.getItem('sp_v')){sessionStorage.setItem('sp_v','1');var r='',k='';try{if(document.referrer){var u=new URL(document.referrer);r=u.hostname.replace(/^www\./,'');if(r===location.hostname)r='';k=u.searchParams.get('query')||u.searchParams.get('q')||''}}catch(e){}
+var ua=navigator.userAgent;S({type:'visit',target:document.title.split(' | ')[0].slice(0,100),ref:r||'직접 방문',kw:k.slice(0,60),device:/iPad|Tablet/i.test(ua)?'태블릿':/Mobi|Android|iPhone/i.test(ua)?'모바일':'PC'})}
+S({type:'page',target:pg});document.addEventListener('visibilitychange',function(){if(document.hidden){var d=Math.round((Date.now()-T)/1000);if(d>=2)S({type:'leave',target:pg,dur:d},1)}else T=Date.now()});
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^="http"]');if(a&&a.hostname!==location.hostname)S({type:'out',target:a.hostname.replace(/^www\./,''),extra:(a.textContent||'').trim().slice(0,40)})},true)}catch(e){}})();</script></body></html>`;
 }
 
-function detail(c, all, up, origin) {
+function detail(c, all, up, origin, posts = []) {
   const url = `${origin}/apt/${c.id}`;
   const s = c.series, last = s[s.length - 1], first = s[0];
   const chg = last && first && first.p ? ((last.p - first.p) / first.p * 100) : null;
@@ -83,7 +109,7 @@ function detail(c, all, up, origin) {
       address: { '@type': 'PostalAddress', addressCountry: 'KR', addressRegion: SIDO[c.sido] || c.sido, addressLocality: c.loc, streetAddress: c.road || undefined } },
     { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
   ];
-  const body = `<div class="sub"><a href="/apt/">수도권 아파트</a> › ${esc(SIDO[c.sido] || c.sido)} › ${esc(gu(c))}</div>
+  const body = `<div class="sub"><a href="/apt/">수도권 아파트</a> › ${esc(SIDO[c.sido] || c.sido)} › <a href="/apt/area/${encodeURIComponent(areaSlug(areaKey(c)))}">${esc(gu(c))}</a></div>
 <h1>${esc(c.name)} 실거래가·시세</h1><div class="sub">${esc(where)}${c.road ? ' · ' + esc(c.road) : ''} · ${c.built}년 준공 · 자료 기준일 ${esc(up)}</div>
 <div class="kpi" style="margin-top:16px">
 <div><small>최근 중위 거래가 (${c.band}㎡ 안팎)</small><b>${last ? won(last.p) : '-'}</b></div>
@@ -94,9 +120,46 @@ function detail(c, all, up, origin) {
 ${s.length ? `<h2>월별 중위 거래가 (전용 ${c.band}㎡ 안팎)</h2><div class="box"><table><tr><th>월</th><th>중위 거래가</th></tr>${s.slice().reverse().map(x => `<tr><td>${ym(x.m)}</td><td>${won(x.p)}</td></tr>`).join('')}</table></div>` : ''}
 ${c.recent.length ? `<h2>최근 실거래</h2><div class="box"><table><tr><th>계약일</th><th>전용면적</th><th>층</th><th>거래가</th></tr>${c.recent.map(r => `<tr><td>${ymd(r.d)}</td><td>${r.a}㎡ (약 ${pyeong(r.a)}평)</td><td>${r.f}층</td><td>${won(r.p)}</td></tr>`).join('')}</table></div>` : ''}
 ${c.videos.length ? `<h2>${esc(c.name)} 임장 영상</h2><div class="box"><ul>${c.videos.map(v => `<li><a href="https://www.youtube.com/watch?v=${esc(v.id)}" rel="nofollow noopener" target="_blank">${esc(v.t)}</a> <span class="sub">· ${esc(v.ch)}</span></li>`).join('')}</ul></div>` : ''}
+<h2>${esc(c.name)} 이야기 (임장 후기·질문)</h2><div class="box">${posts.length ? posts.map(p => `<div style="padding:10px 0;border-bottom:1px solid #eee"><b>[${esc(p.cat)}] ${esc(p.title)}</b> <span class="sub">${esc(p.nick)} · ${ago(p.created)}</span><div style="white-space:pre-wrap;margin-top:4px">${esc(p.body.slice(0, 600))}${p.body.length > 600 ? '…' : ''}</div>${p.cmts.map(m => `<div class="sub" style="margin:6px 0 0 12px">↳ <b>${esc(m.nick)}</b> ${esc(m.body)}</div>`).join('')}</div>`).join('') : `<p class="sub">아직 이 단지 이야기가 없어요. 영상으로 본 느낌이나 궁금한 점을 첫 글로 남겨 보세요.</p>`}<a class="cta" href="/?cx=${c.id}" style="margin-top:12px">✏️ 이 단지 글쓰기·댓글 달기</a></div>
 <h2>자주 묻는 질문</h2><div class="box">${faq.map(([q, a]) => `<p><b>Q. ${esc(q)}</b><br>${esc(a)}</p>`).join('')}</div>
-${near.length ? `<h2>${esc(gu(c))} 다른 아파트 실거래가</h2><ul class="links">${near.map(x => `<li><a href="/apt/${x.id}">${esc(x.name)}</a> <span class="sub">${esc(dong(x))} · ${x.cnt}건</span></li>`).join('')}</ul>` : ''}`;
+${near.length ? `<h2><a href="/apt/area/${encodeURIComponent(areaSlug(areaKey(c)))}" style="color:inherit">${esc(gu(c))} 아파트 실거래가 순위 ›</a></h2><ul class="links">${near.map(x => `<li><a href="/apt/${x.id}">${esc(x.name)}</a> <span class="sub">${esc(dong(x))} · ${x.cnt}건</span></li>`).join('')}</ul>` : ''}`;
   return page({ title, desc, canonical: url, body, ld });
+}
+
+function area(key, list, all, up, origin) {
+  const url = `${origin}/apt/area/${encodeURIComponent(areaSlug(key))}`;
+  const nm = areaName(key), sh = shortArea(key) || nm;
+  const ym0 = up.slice(0, 4) + '년 ' + (+up.slice(5, 7)) + '월';
+  const byCnt = list.slice().sort((a, b) => b.cnt - a.cnt);
+  const withChg = list.filter(c => chgOf(c) != null).sort((a, b) => chgOf(b) - chgOf(a));
+  const byPrice = list.filter(c => lastP(c)).sort((a, b) => lastP(b) - lastP(a));
+  const total = list.reduce((t, c) => t + c.cnt, 0);
+  const row = (c, extra) => `<tr><td><a href="/apt/${c.id}">${esc(c.name)}</a><br><span class="sub">${esc(dong(c))} · ${c.built}년</span></td>${extra}</tr>`;
+  const faq = [];
+  if (byCnt[0]) faq.push([`${sh}에서 최근 1년 거래가 가장 많은 아파트는?`, `${byCnt[0].name}(${dong(byCnt[0])})로 최근 1년 매매 ${byCnt[0].cnt}건입니다.` + (byCnt[1] ? ` 다음은 ${byCnt[1].name} ${byCnt[1].cnt}건입니다.` : '')]);
+  if (withChg[0]) faq.push([`${sh}에서 1년 동안 가장 많이 오른 아파트는?`, `대표 면적 월별 중위 거래가 기준으로 ${withChg[0].name}가 ${pct(chgOf(withChg[0]))} 변했습니다.`]);
+  if (byPrice[0]) faq.push([`${sh}에서 가장 비싸게 거래되는 아파트는?`, `최근 월 중위 거래가 기준으로 ${byPrice[0].name}(${byPrice[0].band}㎡ 안팎) ${won(lastP(byPrice[0]))}입니다.`]);
+  const nearAreas = [...new Set(all.filter(c => c.sido === list[0].sido).map(areaKey))].filter(k => k !== key).sort();
+  const body = `<div class="sub"><a href="/apt/">수도권 아파트</a> › ${esc(SIDO[list[0].sido] || list[0].sido)}</div>
+<h1>${esc(sh)} 아파트 실거래가·시세 순위</h1><div class="sub">${esc(nm)} · 단지 ${list.length}곳 · 최근 1년 매매 ${total.toLocaleString()}건 · 자료 기준일 ${esc(up)}</div>
+<div class="kpi" style="margin-top:16px">
+<div><small>거래 1위 단지</small><b style="font-size:16px">${byCnt[0] ? esc(byCnt[0].name) : '-'}</b></div>
+<div><small>1년 상승률 1위</small><b style="font-size:16px">${withChg[0] ? esc(withChg[0].name) + ' ' + pct(chgOf(withChg[0])) : '-'}</b></div>
+<div><small>최고 중위 거래가</small><b style="font-size:16px">${byPrice[0] ? won(lastP(byPrice[0])) : '-'}</b></div></div>
+<a class="cta" href="/">🗺 손품협회 지도에서 ${esc(sh)} 랜선 임장하기</a>
+<h2>${esc(sh)} 아파트 거래량 순위 (최근 1년)</h2><div class="box"><table><tr><th>단지</th><th>매매 건수</th><th>최근 중위가</th></tr>${byCnt.slice(0, 20).map(c => row(c, `<td>${c.cnt}건</td><td>${lastP(c) ? won(lastP(c)) : '-'}</td>`)).join('')}</table></div>
+${withChg.length ? `<h2>${esc(sh)} 아파트 1년 상승률 순위</h2><div class="box"><table><tr><th>단지</th><th>1년 변동</th><th>${ym0} 중위가</th></tr>${withChg.slice(0, 15).map(c => row(c, `<td>${pct(chgOf(c))}</td><td>${won(lastP(c))}</td>`)).join('')}</table><p class="sub" style="margin-top:8px">대표 면적의 월별 중위 거래가를 1년 전과 비교한 값입니다. 거래가 6개월 이상 있는 단지만 넣었습니다.</p></div>` : ''}
+${byPrice.length ? `<h2>${esc(sh)} 아파트 거래가 높은 순</h2><div class="box"><table><tr><th>단지</th><th>대표 면적</th><th>최근 중위가</th></tr>${byPrice.slice(0, 10).map(c => row(c, `<td>${c.band}㎡</td><td>${won(lastP(c))}</td>`)).join('')}</table></div>` : ''}
+<h2>자주 묻는 질문</h2><div class="box">${faq.map(([q, a]) => `<p><b>Q. ${esc(q)}</b><br>${esc(a)}</p>`).join('')}</div>
+<h2>${esc(sh)} 아파트 전체 (${list.length}곳)</h2><ul class="links">${byCnt.map(c => `<li><a href="/apt/${c.id}">${esc(c.name)}</a> <span class="sub">${esc(dong(c))} · ${c.cnt}건</span></li>`).join('')}</ul>
+${nearAreas.length ? `<h2>${esc(SIDO[list[0].sido] || list[0].sido)} 다른 지역</h2><p>${nearAreas.map(k => `<a href="/apt/area/${encodeURIComponent(areaSlug(k))}">${esc(shortArea(k))}</a>`).join(' · ')}</p>` : ''}`;
+  const desc = `${nm} 아파트 ${list.length}곳 실거래가 순위. 최근 1년 거래량 1위 ${byCnt[0] ? byCnt[0].name : ''}` + (withChg[0] ? `, 1년 상승률 1위 ${withChg[0].name}(${pct(chgOf(withChg[0]))})` : '') + `. 단지별 시세 추이와 임장 영상.`;
+  return page({ title: `${sh} 아파트 실거래가·시세 순위 (${ym0}) | 손품협회`, desc, canonical: url, body,
+    ld: [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: '손품협회', item: origin + '/' },
+      { '@type': 'ListItem', position: 2, name: '수도권 아파트 목록', item: origin + '/apt/' },
+      { '@type': 'ListItem', position: 3, name: sh + ' 아파트', item: url }] },
+      { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] });
 }
 
 function index(all, up, origin) {
@@ -106,7 +169,7 @@ function index(all, up, origin) {
   const body = `<h1>수도권 아파트 실거래가 단지 목록</h1>
 <p class="sub">서울·경기·인천에서 최근 1년 매매가 많은 아파트 ${all.length.toLocaleString()}개 단지의 실거래가와 월별 시세를 정리했습니다. 자료 기준일 ${esc(up)} (국토교통부 실거래가 공개시스템).</p>
 <p>${keys.map(k => `<a href="#${encodeURIComponent(k)}">${esc(k)}</a>`).join(' · ')}</p>
-${keys.map(k => `<h2 id="${encodeURIComponent(k)}">${esc(k)} 아파트 (${groups[k].length}곳)</h2><ul class="links">${groups[k].sort((a, b) => b.cnt - a.cnt).map(c => `<li><a href="/apt/${c.id}">${esc(c.name)}</a> <span class="sub">${esc(dong(c))} · ${c.built}년</span></li>`).join('')}</ul>`).join('')}`;
+${keys.map(k => `<h2 id="${encodeURIComponent(k)}"><a href="/apt/area/${encodeURIComponent(areaSlug(groups[k][0].sido + ' ' + gu(groups[k][0])))}" style="color:inherit">${esc(k)} 아파트 (${groups[k].length}곳) ›</a></h2><ul class="links">${groups[k].sort((a, b) => b.cnt - a.cnt).map(c => `<li><a href="/apt/${c.id}">${esc(c.name)}</a> <span class="sub">${esc(dong(c))} · ${c.built}년</span></li>`).join('')}</ul>`).join('')}`;
   return page({ title: '수도권 아파트 실거래가 단지 목록 (서울·경기·인천 5,000곳) | 손품협회',
     desc: `서울·경기·인천 아파트 ${all.length.toLocaleString()}개 단지의 실거래가, 월별 시세 추이, 최근 거래, 임장 영상을 지역별로 찾아보세요.`,
     canonical: origin + '/apt/', body,
@@ -116,10 +179,18 @@ ${keys.map(k => `<h2 id="${encodeURIComponent(k)}">${esc(k)} 아파트 (${groups
 export async function onRequest({ request, env, params }) {
   const origin = new URL(request.url).origin;
   const { cx, up } = await loadData(env, request);
-  const seg = (params.id || [])[0];
+  const segs = params.id || [];
+  const seg = segs[0];
   const headers = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' };
   if (!seg) return new Response(index(cx, up, origin), { headers });
+  if (seg === 'area') {
+    const key = decodeURIComponent(segs[1] || '').replace(/-/g, ' ');
+    const list = cx.filter(c => areaKey(c) === key);
+    if (!list.length) return new Response(page({ title: '지역을 찾을 수 없어요 | 손품협회', desc: '', canonical: origin + '/apt/', body: '<h1>지역을 찾을 수 없어요</h1><p><a href="/apt/">전체 목록 보기</a></p>' }), { status: 404, headers });
+    return new Response(area(key, list, cx, up, origin), { headers });
+  }
   const c = cx[+seg];
   if (!/^\d+$/.test(seg) || !c) return new Response(page({ title: '단지를 찾을 수 없어요 | 손품협회', desc: '', canonical: origin + '/apt/', body: '<h1>단지를 찾을 수 없어요</h1><p><a href="/apt/">전체 목록 보기</a></p>' }), { status: 404, headers });
-  return new Response(detail(c, cx, up, origin), { headers });
+  const posts = await cxPosts(env, c.id);
+  return new Response(detail(c, cx, up, origin, posts), { headers: { ...headers, 'cache-control': 'public, max-age=600' } });
 }
