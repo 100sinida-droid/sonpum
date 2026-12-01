@@ -12,6 +12,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS votes (day TEXT, vid TEXT, choice INTEGER, PRIMARY KEY (day, vid))`,
   `CREATE TABLE IF NOT EXISTS scores (vid TEXT PRIMARY KEY, nick TEXT, xp INTEGER, stamps INTEGER, minutes INTEGER, updated INTEGER)`,
   `CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT, ts INTEGER, vid TEXT, type TEXT, target TEXT, extra TEXT, ref TEXT, device TEXT)`,
+  `CREATE TABLE IF NOT EXISTS excluded (k TEXT PRIMARY KEY, kind TEXT, added INTEGER)`,
   `CREATE INDEX IF NOT EXISTS idx_events_day ON events (day, type)`,
   `CREATE INDEX IF NOT EXISTS idx_posts_cat ON posts (cat, id)`,
   `CREATE INDEX IF NOT EXISTS idx_chat_room ON chat (room, id)`,
@@ -65,7 +66,59 @@ let ready = false;
 async function init(db) {
   if (ready) return;
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
+  // 라운지 글에 단지 번호(cx) 칸 추가 — 이미 있으면 그냥 넘어갑니다
+  try { await db.prepare('ALTER TABLE posts ADD COLUMN cx INTEGER').run(); } catch (e) {}
+  try { await db.prepare('CREATE INDEX IF NOT EXISTS idx_posts_cx ON posts (cx, id)').run(); } catch (e) {}
+  // 세부 통계용 칸 (세션·지역·브라우저·검색어·머문 시간)
+  for (const col of ['ip TEXT', 'sid TEXT', 'region TEXT', 'city TEXT', 'os TEXT', 'browser TEXT', 'kw TEXT', 'dur INTEGER']) {
+    try { await db.prepare('ALTER TABLE events ADD COLUMN ' + col).run(); } catch (e) {}
+  }
+  try { await db.prepare('CREATE INDEX IF NOT EXISTS idx_events_sid ON events (sid)').run(); } catch (e) {}
+  try { await db.prepare('CREATE INDEX IF NOT EXISTS idx_events_ts ON events (ts)').run(); } catch (e) {}
   ready = true;
+}
+
+// 관리자 본인 기기·인터넷 주소는 통계에서 뺍니다 (관리자 페이지에 들어올 때마다 자동 등록)
+let EXCL = null, EXCL_AT = 0;
+async function excludedSet(db) {
+  if (EXCL && Date.now() - EXCL_AT < 60e3) return EXCL;
+  EXCL = new Set((await db.prepare('SELECT k FROM excluded').all()).results.map((r) => r.k));
+  EXCL_AT = Date.now();
+  return EXCL;
+}
+async function isExcluded(db, ip, vid) {
+  const set = await excludedSet(db);
+  return set.has('ip:' + ip) || (!!vid && set.has('vid:' + vid));
+}
+async function excludeMe(db, ip, vid, now) {
+  const st = [db.prepare('INSERT OR IGNORE INTO excluded (k, kind, added) VALUES (?, ?, ?)').bind('ip:' + ip, 'ip', now),
+    db.prepare('DELETE FROM events WHERE ip = ?').bind(ip)];
+  if (vid) {
+    st.push(db.prepare('INSERT OR IGNORE INTO excluded (k, kind, added) VALUES (?, ?, ?)').bind('vid:' + vid, 'vid', now));
+    st.push(db.prepare('DELETE FROM events WHERE vid = ?').bind(vid));
+    st.push(db.prepare('DELETE FROM visits WHERE vid = ?').bind(vid));
+  }
+  await db.batch(st);
+  EXCL = null;
+}
+const EXV = `(SELECT substr(k, 5) FROM excluded WHERE kind = 'vid')`;
+
+const REGION_KO = { Seoul: '서울', 'Gyeonggi-do': '경기', Incheon: '인천', Busan: '부산', Daegu: '대구', Gwangju: '광주', Daejeon: '대전', Ulsan: '울산', Sejong: '세종',
+  'Gangwon-do': '강원', 'Chungcheongbuk-do': '충북', 'Chungcheongnam-do': '충남', 'Jeollabuk-do': '전북', 'Jeollanam-do': '전남', 'Gyeongsangbuk-do': '경북', 'Gyeongsangnam-do': '경남', 'Jeju-do': '제주',
+  'Gangwon State': '강원', 'Jeonbuk State': '전북', 'North Chungcheong': '충북', 'South Chungcheong': '충남', 'North Jeolla': '전북', 'South Jeolla': '전남', 'North Gyeongsang': '경북', 'South Gyeongsang': '경남', Jeju: '제주' };
+function geo(request) {
+  const cf = request.cf || {};
+  if (!cf.country) return { region: '', city: '' };
+  if (cf.country !== 'KR') return { region: '해외(' + cf.country + ')', city: '' };
+  return { region: REGION_KO[cf.region] || cf.region || '국내', city: clean(cf.city, 30) };
+}
+function ua(request) {
+  const u = request.headers.get('user-agent') || '';
+  const os = /iPhone|iPad|iPod/.test(u) ? 'iOS' : /Android/.test(u) ? '안드로이드' : /Windows/.test(u) ? '윈도우' : /Mac OS X/.test(u) ? 'macOS' : /Linux/.test(u) ? '리눅스' : '기타';
+  const browser = /NAVER\(|NAVER\//.test(u) ? '네이버앱' : /KAKAOTALK/i.test(u) ? '카카오톡' : /SamsungBrowser/.test(u) ? '삼성인터넷' : /Whale\//.test(u) ? '웨일' : /Edg\//.test(u) ? '엣지'
+    : /DaumApps|DaumDevice/.test(u) ? '다음앱' : /CriOS|Chrome\//.test(u) ? '크롬' : /Safari\//.test(u) ? '사파리' : /Firefox\//.test(u) ? '파이어폭스' : '기타';
+  const bot = /bot|crawl|spider|slurp|Yeti|Daumoa|preview|HeadlessChrome|Lighthouse/i.test(u);
+  return { os, browser, bot };
 }
 
 async function tooFast(db, table, ip, ms) {
@@ -94,6 +147,7 @@ export async function onRequest(ctx) {
   if (path === 'visit' && method === 'POST') {
     const vid = clean(body.vid, 40), nick = clean(body.nick, 12);
     if (!vid) return err('vid 없음');
+    if (await isExcluded(db, ip, vid)) return json({ ok: true, skipped: true });
     await db.batch([
       db.prepare('INSERT OR IGNORE INTO visits (day, vid) VALUES (?, ?)').bind(day, vid),
       db.prepare('INSERT INTO members (vid, nick, first_day, last_day) VALUES (?, ?, ?, ?) ON CONFLICT(vid) DO UPDATE SET nick = excluded.nick, last_day = excluded.last_day').bind(vid, nick || '익명', day, day),
@@ -103,8 +157,8 @@ export async function onRequest(ctx) {
   if (path === 'stats') {
     const since = now - 5 * 60e3;
     const [m, tm, tv, tp, tc, on] = await db.batch([
-      db.prepare('SELECT COUNT(*) n FROM members'),
-      db.prepare('SELECT COUNT(*) n FROM members WHERE first_day = ?').bind(day),
+      db.prepare(`SELECT COUNT(*) n FROM members WHERE vid NOT IN ${EXV}`),
+      db.prepare(`SELECT COUNT(*) n FROM members WHERE first_day = ? AND vid NOT IN ${EXV}`).bind(day),
       db.prepare('SELECT COUNT(*) n FROM visits WHERE day = ?').bind(day),
       db.prepare('SELECT COUNT(*) n FROM posts WHERE hidden = 0'),
       db.prepare('SELECT COUNT(*) n FROM chat WHERE created > ?').bind(now - 24 * 3600e3),
@@ -118,8 +172,15 @@ export async function onRequest(ctx) {
   if (path === 'track' && method === 'POST') {
     const type = clean(body.type, 20);
     if (!/^[a-z_]+$/.test(type)) return err('type');
-    await db.prepare('INSERT INTO events (day, ts, vid, type, target, extra, ref, device) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(day, now, clean(body.vid, 40), type, clean(body.target, 80), clean(body.extra, 80), clean(body.ref, 80), clean(body.device, 10)).run();
+    const vid = clean(body.vid, 40);
+    if (await isExcluded(db, ip, vid)) return json({ ok: true, skipped: true });
+    const u = ua(request);
+    if (u.bot) return json({ ok: true, skipped: true });
+    const g = geo(request);
+    const dur = Math.min(3 * 3600, Math.max(0, Math.round(Number(body.dur) || 0)));
+    await db.prepare('INSERT INTO events (day, ts, vid, type, target, extra, ref, device, ip, sid, region, city, os, browser, kw, dur) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(day, now, vid, type, clean(body.target, 120), clean(body.extra, 80), clean(body.ref, 80), clean(body.device, 10),
+        ip, clean(body.sid, 24), g.region, g.city, u.os, u.browser, clean(body.kw, 60), dur).run();
     if (Math.random() < 0.01) await db.prepare('DELETE FROM events WHERE ts < ?').bind(now - 400 * 86400e3).run();
     return json({ ok: true });
   }
@@ -128,7 +189,19 @@ export async function onRequest(ctx) {
   if (path === 'admin/login' && method === 'POST') {
     if (!adminToken) return err('ADMIN_PASSWORD 가 설정되지 않았어요', 503);
     if ((await sha(clean(body.password, 200) + '|sonpum-admin')) !== adminToken) return err('비밀번호가 달라요', 403);
+    await excludeMe(db, ip, clean(body.vid, 40), now);
     return json({ token: adminToken });
+  }
+  if (path === 'admin/exclude' && method === 'POST') {
+    if (!admin) return err('권한 없음', 403);
+    await excludeMe(db, ip, clean(body.vid, 40), now);
+    const n = await db.prepare('SELECT kind, COUNT(*) n FROM excluded GROUP BY kind').all();
+    return json({ ok: true, excluded: Object.fromEntries(n.results.map((r) => [r.kind, r.n])) });
+  }
+  if (path === 'admin/exclude/reset' && method === 'POST') {
+    if (!admin) return err('권한 없음', 403);
+    await db.prepare('DELETE FROM excluded').run(); EXCL = null;
+    return json({ ok: true });
   }
   if (path === 'admin/stats') {
     if (!admin) return err('권한 없음', 403);
@@ -137,27 +210,81 @@ export async function onRequest(ctx) {
     const q = (sql, ...a) => db.prepare(sql).bind(...a);
     const top = (type, n = 15, col = 'target') => q(`SELECT ${col} k, COUNT(*) n FROM events WHERE day >= ? AND type = ? AND ${col} != '' GROUP BY ${col} ORDER BY n DESC LIMIT ${n}`, from, type);
     const r = await db.batch([
-      q(`SELECT COUNT(DISTINCT vid) v, SUM(type='view') pv FROM events WHERE day = ?`, day),
-      q(`SELECT COUNT(DISTINCT vid) v, SUM(type='view') pv FROM events WHERE day = ?`, yday),
-      q(`SELECT day, COUNT(DISTINCT vid) v, SUM(type='view') pv, SUM(type='play') play, SUM(type='game') game, SUM(type='cx') cx FROM events WHERE day >= ? GROUP BY day ORDER BY day`, from),
+      q(`SELECT COUNT(DISTINCT vid) v, SUM(type IN ('view','page')) pv FROM events WHERE day = ?`, day),
+      q(`SELECT COUNT(DISTINCT vid) v, SUM(type IN ('view','page')) pv FROM events WHERE day = ?`, yday),
+      q(`SELECT day, COUNT(DISTINCT vid) v, SUM(type IN ('view','page')) pv, SUM(type='play') play, SUM(type='game') game, SUM(type='cx') cx FROM events WHERE day >= ? GROUP BY day ORDER BY day`, from),
       top('cx'), top('play'), top('view'), top('game'), top('search'),
       q(`SELECT ref k, COUNT(DISTINCT vid) n FROM events WHERE day >= ? AND type = 'visit' GROUP BY ref ORDER BY n DESC LIMIT 12`, from),
       q(`SELECT device k, COUNT(DISTINCT vid) n FROM events WHERE day >= ? AND type = 'visit' GROUP BY device ORDER BY n DESC`, from),
-      q(`SELECT CAST(((ts / 3600000) + 9) % 24 AS INTEGER) h, COUNT(*) n FROM events WHERE day >= ? AND type = 'view' GROUP BY h ORDER BY h`, from),
+      q(`SELECT CAST(((ts / 3600000) + 9) % 24 AS INTEGER) h, COUNT(*) n FROM events WHERE day >= ? AND type IN ('view','page') GROUP BY h ORDER BY h`, from),
       q(`SELECT ts, type, target, extra FROM events ORDER BY id DESC LIMIT 40`),
-      q(`SELECT COUNT(*) n FROM members`),
-      q(`SELECT COUNT(*) n FROM members WHERE first_day >= ?`, from),
-      q(`SELECT (SELECT COUNT(*) FROM posts WHERE created >= ?) posts, (SELECT COUNT(*) FROM comments WHERE created >= ?) comments, (SELECT COUNT(*) FROM chat WHERE created >= ?) chat, (SELECT COUNT(*) FROM votes WHERE day >= ?) votes`, Date.parse(from + 'T00:00:00+09:00'), Date.parse(from + 'T00:00:00+09:00'), Date.parse(from + 'T00:00:00+09:00'), from),
+      q(`SELECT COUNT(*) n FROM members WHERE vid NOT IN ${EXV}`),
+      q(`SELECT COUNT(*) n FROM members WHERE first_day >= ? AND vid NOT IN ${EXV}`, from),
+      q(`SELECT (SELECT COUNT(*) FROM posts WHERE created >= ? AND vid NOT IN ${EXV}) posts, (SELECT COUNT(*) FROM comments WHERE created >= ? AND vid NOT IN ${EXV}) comments, (SELECT COUNT(*) FROM chat WHERE created >= ? AND vid NOT IN ${EXV}) chat, (SELECT COUNT(*) FROM votes WHERE day >= ? AND vid NOT IN ${EXV}) votes`, Date.parse(from + 'T00:00:00+09:00'), Date.parse(from + 'T00:00:00+09:00'), Date.parse(from + 'T00:00:00+09:00'), from),
+      q(`SELECT kind, COUNT(*) n FROM excluded GROUP BY kind`),
       q(`SELECT id, cat, nick, title, created, comments, hidden FROM posts ORDER BY id DESC LIMIT 15`),
       q(`SELECT id, room, nick, body, created, hidden FROM chat ORDER BY id DESC LIMIT 20`),
     ]);
+    const t0 = Date.parse(from + 'T00:00:00+09:00');
+    const S = `sid IS NOT NULL AND sid != ''`;
+    const r2 = await db.batch([
+      // 18 지금 접속 중(5분)
+      q(`SELECT COUNT(DISTINCT vid) n FROM events WHERE ts > ?`, now - 5 * 60e3),
+      // 19 세션 요약
+      q(`SELECT COUNT(*) sessions, SUM(v) views, SUM(CASE WHEN v <= 1 THEN 1 ELSE 0 END) bounce, SUM(d) dur FROM (SELECT sid, SUM(type IN ('view','page')) v, SUM(COALESCE(dur,0)) d FROM events WHERE day >= ? AND ${S} GROUP BY sid)`, from),
+      // 20 신규·재방문 방문자
+      q(`SELECT SUM(CASE WHEN f >= ? THEN 1 ELSE 0 END) fresh, COUNT(*) total FROM (SELECT vid, MIN(day) f FROM events WHERE vid IN (SELECT DISTINCT vid FROM events WHERE day >= ?) GROUP BY vid)`, from, from),
+      // 21 지역(시도) 22 도시
+      q(`SELECT region k, COUNT(DISTINCT vid) n FROM events WHERE day >= ? AND region != '' AND region IS NOT NULL GROUP BY region ORDER BY n DESC LIMIT 20`, from),
+      q(`SELECT region || ' ' || city k, COUNT(DISTINCT vid) n FROM events WHERE day >= ? AND city != '' AND city IS NOT NULL GROUP BY k ORDER BY n DESC LIMIT 20`, from),
+      // 23 운영체제 24 브라우저
+      q(`SELECT os k, COUNT(DISTINCT vid) n FROM events WHERE day >= ? AND os IS NOT NULL AND os != '' GROUP BY os ORDER BY n DESC`, from),
+      q(`SELECT browser k, COUNT(DISTINCT vid) n FROM events WHERE day >= ? AND browser IS NOT NULL AND browser != '' GROUP BY browser ORDER BY n DESC`, from),
+      // 25 검색 유입 키워드
+      q(`SELECT kw k, COUNT(*) n FROM events WHERE day >= ? AND type = 'visit' AND kw IS NOT NULL AND kw != '' GROUP BY kw ORDER BY n DESC LIMIT 30`, from),
+      // 26 첫 방문 페이지(랜딩)
+      q(`SELECT target k, COUNT(*) n FROM events WHERE day >= ? AND type = 'visit' AND target != '' GROUP BY target ORDER BY n DESC LIMIT 20`, from),
+      // 27 검색용 페이지(단지·구별) 조회
+      q(`SELECT target k, COUNT(*) n FROM events WHERE day >= ? AND type = 'page' GROUP BY target ORDER BY n DESC LIMIT 20`, from),
+      // 28 마지막으로 본 화면(이탈)
+      q(`SELECT e.target k, COUNT(*) n FROM events e JOIN (SELECT sid, MAX(id) mid FROM events WHERE day >= ? AND ${S} AND type IN ('view','page') GROUP BY sid) l ON e.id = l.mid GROUP BY e.target ORDER BY n DESC LIMIT 15`, from),
+      // 29 머문 시간 많은 화면
+      q(`SELECT target k, SUM(dur) n FROM events WHERE day >= ? AND type = 'leave' AND dur > 0 GROUP BY target ORDER BY n DESC LIMIT 15`, from),
+      // 30 요일×시간
+      q(`SELECT CAST(strftime('%w', (ts / 1000) + 9 * 3600, 'unixepoch') AS INTEGER) w, CAST(((ts / 3600000) + 9) % 24 AS INTEGER) h, COUNT(*) n FROM events WHERE day >= ? AND type IN ('view','page') GROUP BY w, h`, from),
+      // 31 일별 세션·신규·머문 시간
+      q(`SELECT day, COUNT(DISTINCT sid) s, SUM(COALESCE(dur,0)) d FROM events WHERE day >= ? AND ${S} GROUP BY day`, from),
+      q(`SELECT f day, COUNT(*) n FROM (SELECT vid, MIN(day) f FROM events GROUP BY vid) WHERE f >= ? GROUP BY f`, from),
+      // 33 최근 방문(세션) 40개
+      q(`SELECT sid, MIN(ts) t0, MAX(ts) t1, MAX(region) region, MAX(city) city, MAX(device) device, MAX(os) os, MAX(browser) browser, MAX(ref) ref, MAX(kw) kw, SUM(type IN ('view','page')) v, SUM(COALESCE(dur,0)) d, MAX(nick) nick
+         FROM (SELECT e.*, m.nick FROM events e LEFT JOIN members m ON m.vid = e.vid WHERE e.ts >= ? AND ${S.replace(/sid/g, 'e.sid')}) GROUP BY sid ORDER BY t1 DESC LIMIT 40`, t0),
+      // 34 단지 페이지에서 쓴 글
+      q(`SELECT cx k, COUNT(*) n FROM posts WHERE created >= ? AND cx IS NOT NULL AND hidden = 0 GROUP BY cx ORDER BY n DESC LIMIT 15`, t0),
+      // 35 놀이별 시작 수(게임 결과 포함)
+      q(`SELECT target || CASE WHEN extra != '' THEN ' · ' || extra ELSE '' END k, COUNT(*) n FROM events WHERE day >= ? AND type = 'out' GROUP BY k ORDER BY n DESC LIMIT 15`, from),
+    ]);
+    const rr = (i) => r2[i - 18].results;
+    const sids = rr(33).map((x) => x.sid);
+    let paths = {};
+    if (sids.length) {
+      const pr = (await db.prepare(`SELECT sid, type, target FROM events WHERE sid IN (${sids.map(() => '?').join(',')}) AND type IN ('visit','view','page','cx','play','game','search','out') ORDER BY id`).bind(...sids).all()).results;
+      pr.forEach((x) => { (paths[x.sid] = paths[x.sid] || []).push([x.type, x.target]); });
+    }
+    const sess = rr(19)[0] || {};
+    const dailyS = Object.fromEntries(rr(31).map((x) => [x.day, x])), dailyN = Object.fromEntries(rr(32).map((x) => [x.day, x.n]));
     const rows = (i) => r[i].results;
     return json({
       days, from, today: { ...rows(0)[0] }, yesterday: { ...rows(1)[0] }, daily: rows(2),
       topCx: rows(3), topVideos: rows(4), topViews: rows(5), games: rows(6), searches: rows(7),
       refs: rows(8), devices: rows(9), hours: rows(10), recent: rows(11),
       members: rows(12)[0].n, newMembers: rows(13)[0].n, community: rows(14)[0],
-      posts: rows(15), chats: rows(16),
+      posts: rows(16), chats: rows(17),
+      excluded: Object.fromEntries(rows(15).map((x) => [x.kind, x.n])),
+      live: rr(18)[0].n, sessions: { n: sess.sessions || 0, views: sess.views || 0, bounce: sess.bounce || 0, dur: sess.dur || 0 },
+      visitors: rr(20)[0] || {}, regions: rr(21), cities: rr(22), oses: rr(23), browsers: rr(24), keywords: rr(25),
+      landings: rr(26), pages: rr(27), exits: rr(28), dwell: rr(29), heat: rr(30),
+      dailyX: rows(2).map((x) => ({ day: x.day, s: (dailyS[x.day] || {}).s || 0, dur: (dailyS[x.day] || {}).d || 0, fresh: dailyN[x.day] || 0 })),
+      sessionsList: rr(33).map((x) => ({ ...x, path: (paths[x.sid] || []).slice(0, 40) })), cxPosts: rr(34), outs: rr(35),
     });
   }
   m0 = path.match(/^admin\/(posts|chat)\/(\d+)\/(hide|show)$/);
@@ -207,9 +334,14 @@ export async function onRequest(ctx) {
   if (path === 'posts' && method === 'GET') {
     const cat = url.searchParams.get('cat');
     const page = Math.max(0, Number(url.searchParams.get('page') || 0));
+    const cxq = url.searchParams.get('cx');
+    if (cxq !== null && /^\d+$/.test(cxq)) {
+      const rows = (await db.prepare('SELECT id, cat, nick, title, body, created, comments, likes, views, cx FROM posts WHERE hidden = 0 AND cx = ? ORDER BY id DESC LIMIT 20').bind(Number(cxq)).all()).results;
+      return json({ posts: rows.map((r) => ({ ...r, body: r.body.slice(0, 140) })), cats: CATS });
+    }
     const q = cat && CATS.includes(cat)
-      ? db.prepare('SELECT id, cat, nick, title, created, comments, likes, views FROM posts WHERE hidden = 0 AND cat = ? ORDER BY id DESC LIMIT 20 OFFSET ?').bind(cat, page * 20)
-      : db.prepare('SELECT id, cat, nick, title, created, comments, likes, views FROM posts WHERE hidden = 0 ORDER BY id DESC LIMIT 20 OFFSET ?').bind(page * 20);
+      ? db.prepare('SELECT id, cat, nick, title, created, comments, likes, views, cx FROM posts WHERE hidden = 0 AND cat = ? ORDER BY id DESC LIMIT 20 OFFSET ?').bind(cat, page * 20)
+      : db.prepare('SELECT id, cat, nick, title, created, comments, likes, views, cx FROM posts WHERE hidden = 0 ORDER BY id DESC LIMIT 20 OFFSET ?').bind(page * 20);
     return json({ posts: (await q.all()).results, cats: CATS });
   }
   if (path === 'posts' && method === 'POST') {
@@ -217,15 +349,16 @@ export async function onRequest(ctx) {
     const title = filter(clean(body.title, 60)), text = filter(clean(body.body, 3000));
     if (title.length < 2 || text.length < 2) return err('제목과 내용을 2자 이상 써 주세요');
     if (await tooFast(db, 'posts', ip, 60e3)) return err('글은 1분에 한 번만 쓸 수 있어요', 429);
-    const r = await db.prepare('INSERT INTO posts (cat, nick, vid, title, body, ip, created) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .bind(cat, nick, clean(body.vid, 40), title, text, ip, now).run();
+    const cx = Number.isInteger(body.cx) && body.cx >= 0 && body.cx < 100000 ? body.cx : null;
+    const r = await db.prepare('INSERT INTO posts (cat, nick, vid, title, body, ip, created, cx) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(cat, nick, clean(body.vid, 40), title, text, ip, now, cx).run();
     return json({ ok: true, id: r.meta.last_row_id });
   }
   let m = path.match(/^posts\/(\d+)$/);
   if (m && method === 'GET') {
     const id = Number(m[1]);
     await db.prepare('UPDATE posts SET views = views + 1 WHERE id = ?').bind(id).run();
-    const post = await db.prepare('SELECT id, cat, nick, title, body, created, comments, likes, views FROM posts WHERE id = ? AND hidden = 0').bind(id).first();
+    const post = await db.prepare('SELECT id, cat, nick, title, body, created, comments, likes, views, cx FROM posts WHERE id = ? AND hidden = 0').bind(id).first();
     if (!post) return err('없는 글이에요', 404);
     const comments = (await db.prepare('SELECT id, nick, body, created FROM comments WHERE post_id = ? AND hidden = 0 ORDER BY id').bind(id).all()).results;
     return json({ post, comments });
