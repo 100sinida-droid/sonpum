@@ -705,6 +705,8 @@ function renderDetail(){
   <div class="card mt"><div class="sec-title"><span class="bar"></span>랜선 임장 영상 <span style="color:var(--sub);font-size:13px;font-weight:600">${watched}/${c.videos.length}편 시청</span></div>
     ${c.videos.length?`<div class="vgrid">${c.videos.map(v=>vcard(v,c.id,false)).join('')}</div>`:`<div class="lock" style="text-align:left">아직 모아 둔 영상이 없는 단지예요. 유튜브에서 직접 찾아보고 임장해 보세요.<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm" href="${ytSearch(c)}" target="_blank" rel="noopener" id="ytS">유튜브에서 이 단지 영상 찾기</a><button class="btn ghost sm" id="ytDone" ${st.stamp?'disabled':''}>${st.stamp?'도장 완료':'영상 보고 왔어요 (도장 받기)'}</button></div></div>`}
     ${!st.stamp&&c.videos.length?'<p class="hint">영상 한 편을 끝까지 보면 이 단지에 랜선 임장 도장이 찍혀요.</p>':''}</div>
+  <div class="card mt"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div class="sec-title" style="margin:0"><span class="bar"></span>${esc(c.name)} 이야기 <span style="color:var(--sub);font-size:13px;font-weight:600">임장 후기·질문</span></div><button class="btn sm" id="cxWrite">✏️ 이 단지 글쓰기</button></div>
+    <div id="cxPosts" class="mt"><div class="empty">불러오는 중…</div></div></div>
   <div class="grid2 mt">
     <div class="card"><div class="sec-title"><span class="bar"></span>${c.band}㎡ 월별 실거래 중위가</div>${chartSVG(c)}
       <div class="sec-title mt"><span class="bar"></span>최근 실거래</div>
@@ -721,6 +723,11 @@ function renderDetail(){
         <button class="btn ${st.field?'ghost':''}" id="fieldBtn" style="width:100%">${st.field?'👟 '+st.field+' 다녀옴 (취소하려면 누르기)':'👟 직접 다녀왔어요'}</button></div>
     </div></div>`;
   renderGuess(c,target,watched||!c.videos.length?1:0);
+  $('cxWrite').onclick=()=>{ if(!S.nick){ $('nickBg').classList.add('on'); return; } LG={view:'write',cat:'임장후기',page:0,cx:c.id,back:c.id}; go('lounge'); };
+  (async()=>{ const box=$('cxPosts'); if(location.protocol==='file:'){ box.innerHTML=OFF_MSG; return; }
+    try{ const r=await api('posts?cx='+c.id); if(curCx!==c.id||!$('cxPosts')) return;
+      box.innerHTML=r.posts.length?r.posts.map(postRow).join(''):`<div class="empty" style="padding:14px 0">아직 이 단지 이야기가 없어요. 영상으로 본 느낌이나 궁금한 점을 첫 글로 남겨 보세요.</div>`; bindPostRows(box);
+    }catch(e){ box.innerHTML=e.status===503?OFF_MSG:`<div class="empty">${esc(e.message)}</div>`; } })();
   if($('ytDone')) $('ytDone').onclick=()=>{ if(st.stamp) return; st.stamp=today(); S.days[today()]=1; save(); addXp(20,'🏷️ '+c.name+' 도장'); checkBadges(); renderDetail(); };
   $('vYes').onclick=()=>{ const f=!st.vote; st.vote=st.vote==='yes'?null:'yes'; save(); if(f) addXp(5,'평가'); renderDetail(); };
   $('vNo').onclick=()=>{ const f=!st.vote; st.vote=st.vote==='no'?null:'no'; save(); if(f) addXp(5,'평가'); renderDetail(); };
@@ -1027,7 +1034,7 @@ function renderAbout(){
     <h3>할 수 있는 것</h3><ul><li>단지별 실거래 시세 그래프와 최근 거래 확인</li><li>임장 영상 시청, 도장 모으기, 임장 지도 채우기</li><li>어디가 더 비쌀까, 내 예산으로 살 수 있는 단지, 월급으로 몇 년, 집 성향 테스트, 단지 월드컵 같은 놀거리</li><li>1년 상승률·하락률·평당가·거래량 시세 랭킹</li></ul>
     <h3>데이터 출처</h3><p>실거래가: 국토교통부 실거래가 공개시스템(아파트 매매, 계약일 기준). 실거래가 정보는 법적 효력이 없는 참고용이며, 투자 판단의 근거로 쓰지 마세요. 영상: 유튜브 각 채널(저작권은 각 채널에 있음). 지도: 카카오맵 또는 OpenStreetMap.</p>`,
    privacy:`<h2>개인정보처리방침</h2><p>손품협회(이하 "사이트")는 회원가입을 받지 않으며 이름·연락처 등 개인정보를 서버에 수집하거나 저장하지 않습니다.</p>
-    <h3>1. 이용 기록의 저장</h3><p>시청 기록, 도장, 점수 등은 이용자 브라우저의 로컬 저장소(localStorage)에 저장됩니다. 서비스 운영을 위해 브라우저마다 만들어지는 임의 번호와 닉네임, 방문 화면·단지 조회·영상 재생·검색어·유입 사이트·기기 종류 같은 이용 통계가 서버에 저장되며, IP 주소는 저장하지 않습니다. 이용 통계는 400일 뒤 자동 삭제됩니다.</p>
+    <h3>1. 이용 기록의 저장</h3><p>시청 기록, 도장, 점수 등은 이용자 브라우저의 로컬 저장소(localStorage)에 저장됩니다. 서비스 운영을 위해 브라우저마다 만들어지는 임의 번호와 닉네임, 방문 화면·단지 조회·영상 재생·검색어·유입 사이트·기기 종류 같은 이용 통계가 서버에 저장되며, IP 주소 원문은 저장하지 않으며, 도배 방지와 운영자 방문 제외를 위해 되돌릴 수 없는 암호화 값(해시)으로만 씁니다. 이용 통계는 400일 뒤 자동 삭제됩니다.</p>
     <h3>2. 게시물과 채팅</h3><p>라운지 글·댓글과 채팅은 다른 이용자에게 공개되며 서버에 저장됩니다. 도배 방지를 위해 접속 주소를 되돌릴 수 없게 바꾼 값을 함께 저장합니다. 욕설·광고·개인정보가 담긴 글은 운영자가 숨길 수 있습니다.</p>
     <h3>3. 쿠키와 광고</h3><p>사이트는 Google 애드센스 등 제3자 광고를 게재할 수 있습니다. Google을 포함한 제3자 공급업체는 쿠키를 사용해 이용자의 이 사이트 및 다른 사이트 방문 기록을 바탕으로 광고를 게재할 수 있습니다. 이용자는 Google 광고 설정(adssettings.google.com)에서 맞춤 광고를 해제할 수 있습니다.</p>
     <h3>4. 외부 서비스</h3><p>영상 재생에는 YouTube, 지도 표시에는 카카오맵 또는 OpenStreetMap이 쓰이며, 각 서비스의 개인정보 정책이 적용됩니다.</p>
@@ -1040,7 +1047,8 @@ function renderAbout(){
 
 
 /* ===== 서버 연결 (Cloudflare Functions) ===== */
-if(!S.vid){ S.vid=Math.random().toString(36).slice(2,10)+Date.now().toString(36); save(); }
+if(!S.vid){ let v=''; try{ v=localStorage.getItem('sonpum_vid')||''; }catch(e){} S.vid=v||Math.random().toString(36).slice(2,10)+Date.now().toString(36); save(); }
+try{ localStorage.setItem('sonpum_vid',S.vid); }catch(e){}
 let ONLINE=null;
 async function api(path,opt={}){
   if(location.protocol==='file:') throw new Error('offline');
@@ -1049,15 +1057,27 @@ async function api(path,opt={}){
   if(!r.ok) throw Object.assign(new Error(j.error||'오류'),{status:r.status});
   return j;
 }
+/* 이용 통계: 세션 번호·머문 시간·유입 검색어를 함께 보냅니다 (관리자 브라우저는 보내지 않음) */
+const SID=(()=>{ try{ let v=sessionStorage.getItem('sp_sid'); if(!v){ v=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4); sessionStorage.setItem('sp_sid',v); } return v; }catch(e){ return ''; } })();
+function isAdm(){ try{ return !!localStorage.getItem('sonpum_admin'); }catch(e){ return false; } }
+function send(o){ if(location.protocol==='file:'||isAdm()) return; const b=JSON.stringify({vid:S.vid,sid:SID,...o});
+  try{ if(o.type==='leave'&&navigator.sendBeacon){ navigator.sendBeacon('/api/track',new Blob([b],{type:'application/json'})); return; } fetch('/api/track',{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:b}).catch(()=>{}); }catch(e){} }
+let PG=null, PG_T=Date.now();
+function flushPage(){ if(PG&&!document.hidden){ const d=Math.round((Date.now()-PG_T)/1000); if(d>=2) send({type:'leave',target:PG,dur:d}); } PG_T=Date.now(); }
 function track(type,target='',extra=''){
-  if(location.protocol==='file:') return; try{ if(localStorage.getItem('sonpum_admin')) return; }catch(e){}
-  try{ fetch('/api/track',{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:JSON.stringify({vid:S.vid,type,target:String(target).slice(0,80),extra:String(extra).slice(0,80)})}).catch(()=>{}); }catch(e){}
+  if(type==='view'){ flushPage(); PG=String(target); }
+  send({type,target:String(target).slice(0,80),extra:String(extra).slice(0,80)});
 }
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(PG){ const d=Math.round((Date.now()-PG_T)/1000); if(d>=2) send({type:'leave',target:PG,dur:d}); } } else PG_T=Date.now(); });
+function refInfo(){ let ref='', kw=''; try{ if(document.referrer){ const u=new URL(document.referrer); ref=u.hostname.replace(/^www\./,''); if(ref===location.hostname) ref='';
+      kw=u.searchParams.get('query')||u.searchParams.get('q')||u.searchParams.get('wd')||u.searchParams.get('p')||''; } }catch(e){}
+  try{ const q=new URLSearchParams(location.search); const src=q.get('utm_source'); if(src){ ref=ref||src; kw=kw||q.get('utm_campaign')||''; } }catch(e){}
+  return {ref:ref||'직접 방문',kw:kw.slice(0,60)}; }
+document.addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('a[href^="http"]'); if(!a) return; try{ const u=new URL(a.href); if(u.hostname===location.hostname) return; send({type:'out',target:u.hostname.replace(/^www\./,''),extra:(a.textContent||'').trim().slice(0,40)}); }catch(x){} },true);
 function trackVisit(){ if(location.protocol==='file:') return; try{ if(sessionStorage.getItem('sp_v')) return; sessionStorage.setItem('sp_v','1'); }catch(e){}
-  let ref=''; try{ ref=document.referrer?new URL(document.referrer).hostname.replace(/^www\./,''):''; if(ref===location.hostname) ref=''; }catch(e){}
-  const device=/Mobi|Android|iPhone/i.test(navigator.userAgent)?'모바일':/iPad|Tablet/i.test(navigator.userAgent)?'태블릿':'PC';
-  try{ if(localStorage.getItem('sonpum_admin')) return; }catch(e){}
-  fetch('/api/track',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({vid:S.vid,type:'visit',ref:ref||'직접 방문',device})}).catch(()=>{}); }
+  const device=/iPad|Tablet/i.test(navigator.userAgent)?'태블릿':/Mobi|Android|iPhone/i.test(navigator.userAgent)?'모바일':'PC';
+  const q=new URLSearchParams(location.search).get('cx'); const landing=q!=null&&CX[+q]?'단지: '+CX[+q].name:'홈';
+  send({type:'visit',target:landing,device,...refInfo()}); }
 const OFF_MSG='<div class="offline">채팅·라운지·투표는 사이트를 Cloudflare에 올리고 D1 데이터베이스를 연결하면 열려요. (README 참고)</div>';
 let STATS=null;
 async function refreshStats(){ try{ STATS=await api('stats'); ONLINE=true; }catch(e){ ONLINE=false; } if(cur==='home') renderKpis(); updateChatFab(); }
@@ -1100,7 +1120,7 @@ async function loadHomeLounge(){
   const box=$('homeLounge'); if(location.protocol==='file:'){ box.innerHTML=OFF_MSG; return; }
   try{ const r=await api('posts'); box.innerHTML=r.posts.slice(0,5).map(postRow).join('')||'<div class="empty">아직 글이 없어요. 첫 임장 후기를 남겨 보세요!</div>'; bindPostRows(box); }catch(e){ box.innerHTML=OFF_MSG; }
 }
-function postRow(p){ return `<div class="post-row" data-post="${p.id}"><span class="c">${esc(p.cat)}</span><span><b>${esc(p.title)}</b> ${p.comments?`<span style="color:var(--accent)">[${p.comments}]</span>`:''}<br><small>${esc(p.nick)} · ${ago(p.created)} · 조회 ${p.views} · 👍 ${p.likes}</small></span><small>›</small></div>`; }
+function postRow(p){ return `<div class="post-row" data-post="${p.id}"><span class="c">${esc(p.cat)}</span><span>${p.cx!=null&&CX[p.cx]?`<span class="tag2" style="font-size:11px;padding:1px 7px;margin-right:5px">🏢 ${esc(CX[p.cx].name)}</span>`:''}<b>${esc(p.title)}</b> ${p.comments?`<span style="color:var(--accent)">[${p.comments}]</span>`:''}<br><small>${esc(p.nick)} · ${ago(p.created)} · 조회 ${p.views} · 👍 ${p.likes}</small></span><small>›</small></div>`; }
 function bindPostRows(box){ box.querySelectorAll('[data-post]').forEach(el=>el.onclick=()=>{ LG={view:'post',id:+el.dataset.post,cat:LG.cat}; go('lounge'); }); }
 
 /* ===== 라운지 ===== */
@@ -1111,19 +1131,21 @@ async function renderLounge(){
   if(location.protocol==='file:'){ box.innerHTML=`<div class="card">${OFF_MSG}</div>`; return; }
   if(LG.view==='write'){
     box.innerHTML=`<div class="card form" style="max-width:760px"><div class="sec-title"><span class="bar"></span>글쓰기</div>
-      <select id="wCat">${LCATS.map(c=>`<option ${c===(LG.cat||'자유')?'selected':''}>${c}</option>`).join('')}</select>
+      ${LG.cx!=null&&CX[LG.cx]?`<div style="margin-bottom:8px"><span class="tag2 red">🏢 ${esc(CX[LG.cx].name)}</span> <small style="color:var(--sub)">이 단지 페이지에도 글이 함께 보여요</small> <a href="#" id="wCxOff" style="color:var(--dim);font-size:12px">연결 해제</a></div>`:''}
+      <select id="wCat">${LCATS.map(c=>`<option ${c===(LG.cat||(LG.cx!=null?'임장후기':'자유'))?'selected':''}>${c}</option>`).join('')}</select>
       <input id="wTitle" maxlength="60" placeholder="제목 (예: 송도 더샵퍼스트파크 랜선 임장 후기)">
       <textarea id="wBody" maxlength="3000" placeholder="임장 후기, 궁금한 점, 시세 이야기를 자유롭게 남겨 주세요. 욕설·광고·개인정보는 삭제될 수 있어요."></textarea>
       <div style="display:flex;justify-content:space-between;align-items:center"><small style="color:var(--sub)">글쓴이: ${esc(S.nick||'익명')}</small><span><button class="btn ghost" id="wCancel">취소</button> <button class="btn" id="wOk">올리기</button></span></div></div>`;
-    $('wCancel').onclick=()=>{LG.view='list';renderLounge();};
-    $('wOk').onclick=async()=>{ try{ const r=await api('posts',{method:'POST',body:{cat:$('wCat').value,title:$('wTitle').value,body:$('wBody').value}});
+    $('wCancel').onclick=()=>{ if(LG.back!=null){ const b=LG.back; LG={view:'list',cat:'',page:0}; openCx(b); return; } LG.view='list';renderLounge();};
+    if($('wCxOff')) $('wCxOff').onclick=e=>{ e.preventDefault(); LG.cx=null; renderLounge(); };
+    $('wOk').onclick=async()=>{ try{ const r=await api('posts',{method:'POST',body:{cat:$('wCat').value,title:$('wTitle').value,body:$('wBody').value,...(LG.cx!=null?{cx:LG.cx}:{})}});
       if(!S.badges.writer){ S.badges.writer=1; save(); } addXp(20,'라운지 글쓰기'); LG={view:'post',id:r.id,cat:LG.cat}; renderLounge(); refreshStats(); }catch(e){ toast(e.message); } };
     return; }
   if(LG.view==='post'){
     box.innerHTML='<div class="card"><div class="empty">불러오는 중…</div></div>';
     try{ const {post,comments}=await api('posts/'+LG.id);
       box.innerHTML=`<div class="card" style="max-width:860px"><span class="label" style="cursor:pointer" id="pBack">‹ 라운지</span>
-        <div style="margin-top:10px"><span class="tag2 red">${esc(post.cat)}</span></div><h2 style="font-size:24px;letter-spacing:-.6px;margin:8px 0">${esc(post.title)}</h2>
+        <div style="margin-top:10px"><span class="tag2 red">${esc(post.cat)}</span>${post.cx!=null&&CX[post.cx]?` <span class="tag2" style="cursor:pointer" id="pCx">🏢 ${esc(CX[post.cx].name)} ›</span>`:''}</div><h2 style="font-size:24px;letter-spacing:-.6px;margin:8px 0">${esc(post.title)}</h2>
         <small style="color:var(--sub)">${esc(post.nick)} · ${ago(post.created)} · 조회 ${post.views}</small>
         <div style="white-space:pre-wrap;line-height:1.75;margin:18px 0;font-size:15px">${esc(post.body)}</div>
         <button class="btn ghost sm" id="pLike">👍 공감 ${post.likes}</button>
@@ -1131,6 +1153,7 @@ async function renderLounge(){
         ${comments.map(c=>`<div class="cmt"><b>${esc(c.nick)}</b><small>${ago(c.created)}</small><div style="margin-top:3px;white-space:pre-wrap">${esc(c.body)}</div></div>`).join('')||'<div class="empty" style="padding:14px 0">첫 댓글을 남겨 보세요</div>'}
         <div class="chat-in" style="padding:12px 0 0;border:none"><input id="cIn" maxlength="500" placeholder="댓글 쓰기"><button class="btn sm" id="cOk">등록</button></div></div>`;
       $('pBack').onclick=()=>{LG.view='list';renderLounge();};
+      if($('pCx')) $('pCx').onclick=()=>openCx(post.cx);
       $('pLike').onclick=async()=>{ try{ await api('posts/'+post.id+'/like',{method:'POST',body:{}}); renderLounge(); }catch(e){ toast(e.message); } };
       $('cOk').onclick=async()=>{ try{ await api('posts/'+post.id+'/comments',{method:'POST',body:{body:$('cIn').value}}); addXp(5,'댓글'); renderLounge(); }catch(e){ toast(e.message); } };
       $('cIn').onkeydown=e=>{ if(e.key==='Enter') $('cOk').click(); };

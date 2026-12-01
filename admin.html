@@ -59,6 +59,15 @@ details summary{cursor:pointer;color:var(--sub);font-size:12.5px;margin-top:8px}
 table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
 td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}
 td:first-child,th:first-child{text-align:left}
+.heat{display:grid;grid-template-columns:28px repeat(24,1fr);gap:2px;font-size:10px;color:var(--dim)}
+.heat i{display:block;height:16px;border-radius:3px;background:#ff4d5e}
+.sess{font-size:13px;max-height:520px;overflow:auto}
+.sess>div{padding:9px 0;border-bottom:1px solid var(--line)}
+.sess .meta{color:var(--sub);font-size:12px}
+.sess .p{margin-top:4px;font-size:12px;color:var(--dim);line-height:1.7}
+.sess .p span{display:inline-block;background:#ffffff0d;border-radius:6px;padding:0 6px;margin:1px 2px;color:var(--text)}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--good);font-weight:700}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 0 4px #3ddc9733}
 @media(max-width:900px){.kpis{grid-template-columns:1fr 1fr}.g2,.g3{grid-template-columns:1fr}}
 </style>
 </head>
@@ -73,10 +82,15 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const N=n=>Number(n||0).toLocaleString();
 const DEMO=new URLSearchParams(location.search).has('demo');
 const VIEWS={home:'홈',map:'임장 지도',list:'단지 찾기',detail:'단지 상세',videos:'영상 피드',lounge:'라운지',play:'부동산 놀이터',charts:'시세 랭킹',rank:'명예의 전당',dex:'단지 도감',me:'내 임장 일지',hilo:'어디가 더 비쌀까',budget:'내 돈으로 어디 살까',salary:'월급으로 몇 년',test:'집 성향 테스트',cup:'단지 월드컵',about:'안내 문서'};
-const TYPES={visit:'방문',view:'화면',cx:'단지',play:'영상',game:'놀이',search:'검색'};
+const TYPES={visit:'방문',view:'화면',cx:'단지',play:'영상',game:'놀이',search:'검색',page:'검색용 페이지',out:'외부 링크'};
+const CXN=[]; try{ (window.IMJANG.complexes||'').trim().split('\n').forEach(l=>CXN.push(l.split('|')[0])); }catch(e){}
+const pageName=k=>{ const m=String(k).match(/^\/apt\/(\d+)$/); if(m) return '단지: '+(CXN[+m[1]]||m[1]); const a=String(k).match(/^\/apt\/area\/(.+)$/); if(a) return '지역: '+a[1].replace(/-/g,' '); if(k==='/apt/'||k==='/apt') return '단지 전체 목록'; return VIEWS[k]||k; };
+const sec=n=>{ n=Math.round(n||0); return n<60?n+'초':n<3600?Math.floor(n/60)+'분 '+(n%60)+'초':Math.floor(n/3600)+'시간 '+Math.floor(n%3600/60)+'분'; };
 const VT={}; try{ (window.IMJANG.videos||'').split('\n').forEach(l=>{ const c=l.split('|'); if(c[1]) VT[c[1]]=c[2]; }); }catch(e){}
 let TOKEN=null; try{ TOKEN=localStorage.getItem('sonpum_admin'); }catch(e){}
 let DAYS=7, DATA=null;
+// 이 브라우저의 손품협회 방문자 번호 — 관리자 본인 기록을 통계에서 빼는 데 씁니다
+function myVid(){ try{ return (JSON.parse(localStorage.getItem('sonpum_v1'))||{}).vid||''; }catch(e){ return ''; } }
 
 async function api(path,opt={}){
   const r=await fetch('/api/'+path,{method:opt.method||'GET',headers:{'content-type':'application/json','x-admin':TOKEN||''},body:opt.body?JSON.stringify(opt.body):undefined});
@@ -88,7 +102,7 @@ function loginView(msg){
   $('app').innerHTML=`<div class="card login"><h1 style="font-size:20px">손품협회 관리자</h1><p style="color:var(--sub);font-size:13px;margin-top:4px">Cloudflare에 넣은 ADMIN_PASSWORD로 로그인하세요.</p>
     <input type="password" id="pw" placeholder="관리자 비밀번호" autocomplete="current-password"><button class="btn" style="width:100%" id="go">로그인</button>
     <p style="color:var(--bad);font-size:13px;margin-top:10px">${esc(msg||'')}</p><p style="margin-top:14px;font-size:12.5px"><a href="?demo=1" style="color:var(--sub)">예시 데이터로 화면 미리 보기 ›</a></p></div>`;
-  const go=async()=>{ try{ const r=await api('admin/login',{method:'POST',body:{password:$('pw').value}}); TOKEN=r.token; try{ localStorage.setItem('sonpum_admin',TOKEN); }catch(e){} load(); }catch(e){ loginView(e.message); } };
+  const go=async()=>{ try{ const r=await api('admin/login',{method:'POST',body:{password:$('pw').value,vid:myVid()}}); TOKEN=r.token; try{ localStorage.setItem('sonpum_admin',TOKEN); }catch(e){} load(); }catch(e){ loginView(e.message); } };
   $('go').onclick=go; $('pw').onkeydown=e=>{ if(e.key==='Enter') go(); }; setTimeout(()=>$('pw').focus(),50);
 }
 
@@ -104,6 +118,12 @@ function demoData(days){
     hours:Array.from({length:24},(_,h)=>({h,n:Math.round((Math.sin((h-6)/24*Math.PI*2)+1.3)*r(20,40))})),
     recent:Array.from({length:20},(_,i)=>({ts:now-i*r(30e3,300e3),type:['view','cx','play','game','search'][r(0,5)],target:['home','잠실엘스','hilo','송도',vids[0]||''][r(0,5)],extra:''})),
     members:r(800,1500), newMembers:r(50,200), community:{posts:r(10,60),comments:r(30,200),chat:r(200,900),votes:r(100,500)},
+    live:r(3,25), sessions:{n:r(900,1600),views:r(4000,9000),bounce:r(300,600),dur:r(200000,500000)}, visitors:{fresh:r(500,900),total:r(900,1400)},
+    regions:L(['서울','경기','인천','부산','대전','해외(US)'],10,400), cities:L(['서울 Gangnam-gu','경기 Suwon','인천 Yeonsu-gu','경기 Seongnam'],10,120), oses:L(['안드로이드','iOS','윈도우','macOS'],10,400), browsers:L(['크롬','삼성인터넷','사파리','네이버앱','웨일','카카오톡'],10,300),
+    keywords:L(['잠실엘스 실거래가','송도 아파트 시세','강남구 아파트 실거래가','랜선 임장','헬리오시티 임장'],3,40), landings:L(['홈','단지: 잠실엘스','지역 페이지','단지 전체 목록'],10,200), pages:L(['/apt/0','/apt/12','/apt/area/서울-강남구','/apt/'],10,150),
+    exits:L(['home','detail','map','videos'],10,200), dwell:L(['detail','videos','map','home'],3000,30000), heat:Array.from({length:7*24},(_,i)=>({w:Math.floor(i/24),h:i%24,n:r(0,40)})),
+    dailyX:daily.map(x=>({day:x.day,s:Math.round(x.v*1.3),dur:x.v*r(120,300),fresh:Math.round(x.v*0.6)})), cxPosts:L(['0','3','12'],1,8), outs:L(['youtube.com · 영상 보기','map.kakao.com'],3,60),
+    sessionsList:Array.from({length:8},(_,i)=>({sid:'d'+i,t0:now-i*900e3-300e3,t1:now-i*900e3,region:'서울',city:'Gangnam-gu',device:'모바일',os:'안드로이드',browser:'삼성인터넷',ref:'search.naver.com',kw:'잠실엘스 실거래가',v:r(1,9),d:r(30,900),nick:i%2?'송도러':null,path:[['visit','단지: 잠실엘스'],['page','/apt/0'],['view','detail'],['play',vids[0]||'']]})),
     posts:[{id:3,cat:'임장후기',nick:'송도러',title:'예시 글: 송도 랜선 임장 후기',created:now-3600e3,comments:2,hidden:0}], chats:[{id:9,room:'인천',nick:'청라주민',body:'예시 채팅입니다',created:now-600e3,hidden:0}] };
 }
 
@@ -111,7 +131,7 @@ async function load(){
   if(DEMO){ DATA=demoData(DAYS); return draw(); }
   if(!TOKEN) return loginView();
   $('app').innerHTML='<div class="empty" style="padding:60px">불러오는 중…</div>';
-  try{ DATA=await api('admin/stats?days='+DAYS); draw(); }
+  try{ await api('admin/exclude',{method:'POST',body:{vid:myVid()}}).catch(()=>{}); DATA=await api('admin/stats?days='+DAYS); draw(); }
   catch(e){ if(e.status===403){ TOKEN=null; try{ localStorage.removeItem('sonpum_admin'); }catch(x){} return loginView('다시 로그인해 주세요'); } $('app').innerHTML=`<div class="card login">${esc(e.message)}<br><br><a href="?demo=1" style="color:var(--sub)">예시 화면 보기</a></div>`; }
 }
 
@@ -136,20 +156,26 @@ function lineChart(id,rows,series){
 function dataTable(rows,series){ return `<details><summary>표로 보기</summary><table><tr><th>날짜</th>${series.map(s=>`<th>${s.n}</th>`).join('')}</tr>${rows.map(r=>`<tr><td>${r.day}</td>${series.map(s=>`<td>${N(r[s.k])}</td>`).join('')}</tr>`).join('')}</table></details>`; }
 
 function draw(){
-  const d=DATA; const sum=k=>d.daily.reduce((a,r)=>a+(+r[k]||0),0);
+  const d=DATA; const sum=k=>d.daily.reduce((a,r)=>a+(+r[k]||0),0); const V=d.visitors||{}, SS=d.sessions||{n:0,views:0,bounce:0,dur:0};
+  const DX=(d.dailyX||[]).map(x=>({...x,avg:x.s?Math.round(x.dur/x.s):0})); const S3=[{k:'s',n:'방문 횟수',c:'#ff4d5e'},{k:'fresh',n:'처음 온 사람',c:'#3ddc97'}];
+  const HM=Math.max(1,...(d.heat||[]).map(x=>x.n)); const hv=(w,h)=>((d.heat||[]).find(x=>+x.w===w&&+x.h===h)||{n:0}).n;
   const S1=[{k:'v',n:'방문자',c:'#ff4d5e'},{k:'pv',n:'페이지뷰',c:'#8b7cf0'}], S2=[{k:'cx',n:'단지 조회',c:'#3ddc97'},{k:'play',n:'영상 재생',c:'#ffc94d'},{k:'game',n:'놀이 이용',c:'#ff8a65'}];
   const maxH=Math.max(1,...d.hours.map(h=>h.n)); const H=Array.from({length:24},(_,h)=>(d.hours.find(x=>+x.h===h)||{n:0}).n);
   $('app').innerHTML=`${DEMO?'<div class="demo">예시 데이터로 그린 미리 보기 화면이에요. 실제 기록이 아닙니다.</div>':''}
-  <div class="top"><h1>손품협회 통계<small>${esc(d.from||'')} ~ 오늘</small></h1>
+  <div class="top"><h1>손품협회 통계<small>${esc(d.from||'')} ~ 오늘${d.excluded?` · 내 기기 ${N(d.excluded.vid||0)}대·인터넷 주소 ${N(d.excluded.ip||0)}곳 제외 중 <a href="#" id="exReset" style="color:var(--dim)">초기화</a>`:''}</small></h1>
     <div class="chips">${[[1,'오늘'],[7,'7일'],[30,'30일'],[90,'90일']].map(([n,t])=>`<button class="chip ${n===DAYS?'on':''}" data-d="${n}">${t}</button>`).join('')}
     <a class="btn ghost" href="/" style="text-decoration:none;font-size:13px;padding:8px 12px">사이트 ›</a>${DEMO?'':'<button class="btn ghost" id="out" style="font-size:13px;padding:8px 12px">로그아웃</button>'}</div></div>
   <div class="kpis">
+    <div class="card kpi"><span>지금 접속 중 (5분)</span><b><span class="live"><i></i></span> ${N(d.live)}</b><small style="color:var(--sub)">명</small></div>
     <div class="card kpi"><span>오늘 방문자</span><b>${N(d.today.v)}</b>${delta(d.today.v,d.yesterday.v)}</div>
     <div class="card kpi"><span>오늘 페이지뷰</span><b>${N(d.today.pv)}</b>${delta(d.today.pv,d.yesterday.pv)}</div>
-    <div class="card kpi"><span>기간 방문자 (일별 합)</span><b>${N(sum('v'))}</b><small style="color:var(--sub)">페이지뷰 ${N(sum('pv'))}</small></div>
+    <div class="card kpi"><span>기간 방문자 (실제 사람 수)</span><b>${N(V.total)}</b><small style="color:var(--sub)">처음 온 사람 ${N(V.fresh)} · 다시 온 사람 ${N(Math.max(0,(V.total||0)-(V.fresh||0)))}</small></div>
+    <div class="card kpi"><span>방문 횟수 (세션)</span><b>${N(SS.n)}</b><small style="color:var(--sub)">1회 평균 ${(SS.n?SS.views/SS.n:0).toFixed(1)}화면</small></div>
+    <div class="card kpi"><span>평균 머문 시간</span><b>${sec(SS.n?SS.dur/SS.n:0)}</b><small style="color:var(--sub)">방문 1회 기준</small></div>
+    <div class="card kpi"><span>바로 나간 비율 (이탈률)</span><b>${SS.n?Math.round(SS.bounce/SS.n*100):0}%</b><small style="color:var(--sub)">한 화면만 보고 나감</small></div>
     <div class="card kpi"><span>회원 (닉네임 등록)</span><b>${N(d.members)}</b><small class="up">기간 신규 +${N(d.newMembers)}</small></div>
     <div class="card kpi"><span>영상 재생</span><b>${N(sum('play'))}</b></div>
-    <div class="card kpi"><span>단지 조회</span><b>${N(sum('cx'))}</b></div>
+    <div class="card kpi"><span>단지 조회</span><b>${N(sum('cx'))}</b><small style="color:var(--sub)">검색용 페이지 ${N((d.pages||[]).reduce((a,x)=>a+x.n,0))}</small></div>
     <div class="card kpi"><span>놀이 이용</span><b>${N(sum('game'))}</b></div>
     <div class="card kpi"><span>커뮤니티 (기간)</span><b style="font-size:18px;margin-top:6px">글 ${N(d.community.posts)} · 댓글 ${N(d.community.comments)}</b><small style="color:var(--sub)">채팅 ${N(d.community.chat)} · 투표 ${N(d.community.votes)}</small></div>
   </div>
@@ -160,7 +186,7 @@ function draw(){
   <div class="g3">
     <div class="card"><h3>많이 본 단지</h3>${rankList(d.topCx)}</div>
     <div class="card"><h3>많이 재생된 영상</h3>${rankList(d.topVideos,k=>VT[k]||k)}</div>
-    <div class="card"><h3>화면별 조회</h3>${rankList(d.topViews,k=>VIEWS[k]||k)}</div>
+    <div class="card"><h3>화면별 조회</h3>${rankList(d.topViews,pageName)}</div>
   </div>
   <div class="g3">
     <div class="card"><h3>놀이 이용</h3>${rankList(d.games,k=>VIEWS[k]||k)}</div>
@@ -171,18 +197,43 @@ function draw(){
     <div class="card"><h3>기기</h3>${rankList(d.devices)}</div>
     <div class="card" style="grid-column:span 2"><h3>시간대별 화면 조회 (한국시간)</h3><div class="hours">${H.map((n,h)=>`<div style="height:${n/maxH*100}%" title="${h}시 ${n}회"><span>${h%3===0?h:''}</span></div>`).join('')}</div><div style="height:20px"></div></div>
   </div>
+  <div class="g2">
+    <div class="card"><h3>방문 횟수·처음 온 사람</h3><div class="legend">${S3.map(s=>`<span><i style="background:${s.c}"></i>${s.n}</span>`).join('')}</div><div class="fig" id="c3"></div>${dataTable(DX.map(x=>({...x,avgT:sec(x.avg)})),[...S3,{k:'avgT',n:'평균 머문 시간'}])}</div>
+    <div class="card"><h3>요일·시간대별 조회 (한국시간)</h3><div class="heat"><span></span>${Array.from({length:24},(_,h)=>`<span style="text-align:center">${h%3===0?h:''}</span>`).join('')}
+      ${['일','월','화','수','목','금','토'].map((w,wi)=>`<span>${w}</span>`+Array.from({length:24},(_,h)=>{ const n=hv(wi,h); return `<i title="${w} ${h}시 ${n}회" style="opacity:${n?0.15+0.85*n/HM:0.05}"></i>`; }).join('')).join('')}</div>
+      <p style="color:var(--dim);font-size:12px;margin-top:8px">진할수록 많이 본 시간이에요.</p></div>
+  </div>
   <div class="g3">
-    <div class="card"><h3>최근 활동</h3><div class="feed">${d.recent.map(r=>`<div><small>${ago(r.ts)}</small><span>${TYPES[r.type]||r.type}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.type==='play'?(VT[r.target]||r.target):r.type==='view'||r.type==='game'?(VIEWS[r.target]||r.target):r.target)}</span></div>`).join('')||'<div class="empty">기록 없음</div>'}</div></div>
+    <div class="card"><h3>검색 유입 키워드</h3>${rankList(d.keywords)}<p style="color:var(--dim);font-size:11.5px;margin-top:6px">네이버·다음·빙은 검색어가 넘어오고, 구글은 보통 넘어오지 않아요.</p></div>
+    <div class="card"><h3>처음 들어온 페이지</h3>${rankList(d.landings)}</div>
+    <div class="card"><h3>검색용 페이지 조회 (단지·지역)</h3>${rankList(d.pages,pageName)}</div>
+  </div>
+  <div class="g3">
+    <div class="card"><h3>지역 (시·도)</h3>${rankList(d.regions)}</div>
+    <div class="card"><h3>도시</h3>${rankList(d.cities)}</div>
+    <div class="card"><h3>운영체제 · 브라우저</h3>${rankList(d.oses)}<div style="height:10px"></div>${rankList(d.browsers)}</div>
+  </div>
+  <div class="g3">
+    <div class="card"><h3>오래 머문 화면</h3>${rankList((d.dwell||[]),pageName).replace(/<b>([\d,]+)<\/b>/g,(m,n)=>'<b>'+sec(+n.replace(/,/g,''))+'</b>')}</div>
+    <div class="card"><h3>마지막으로 본 화면 (나간 곳)</h3>${rankList(d.exits,pageName)}</div>
+    <div class="card"><h3>밖으로 나간 링크</h3>${rankList(d.outs)}<div style="height:10px"></div><h3>글이 달린 단지</h3>${rankList(d.cxPosts,k=>CXN[+k]||k)}</div>
+  </div>
+  <div class="card" style="margin-bottom:14px"><h3>최근 방문 기록 (방문자별 이동 경로)</h3><div class="sess">${(d.sessionsList||[]).map(x=>`<div><b>${esc(x.nick||'손님')}</b> <span class="meta">· ${ago(x.t1)} · ${esc([x.region,x.city].filter(Boolean).join(' '))} · ${esc(x.device||'')} ${esc(x.os||'')} ${esc(x.browser||'')} · ${esc(x.ref||'')}${x.kw?` "<b style="color:var(--mid)">${esc(x.kw)}</b>"`:''} · ${N(x.v)}화면 · ${sec(x.d)}</span>
+      <div class="p">${(x.path||[]).map(([t,k])=>`<span title="${esc(TYPES[t]||t)}">${t==='play'?'▶ '+esc((VT[k]||k).slice(0,24)):t==='cx'?'🏢 '+esc(k):t==='search'?'🔎 '+esc(k):t==='visit'?'🚪 '+esc(k):t==='out'?'↗ '+esc(k):esc(pageName(k))}</span>`).join('›')}</div></div>`).join('')||'<div class="empty">기록 없음</div>'}</div></div>
+  <div class="g3">
+    <div class="card"><h3>최근 활동</h3><div class="feed">${d.recent.map(r=>`<div><small>${ago(r.ts)}</small><span>${TYPES[r.type]||r.type}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.type==='play'?(VT[r.target]||r.target):r.type==='view'||r.type==='game'||r.type==='page'?pageName(r.target):r.target)}</span></div>`).join('')||'<div class="empty">기록 없음</div>'}</div></div>
     <div class="card"><h3>라운지 최근 글</h3><div class="mod">${d.posts.map(p=>`<div><span class="${p.hidden?'h':''}"><b>[${esc(p.cat)}]</b> ${esc(p.title)}<br><small style="color:var(--dim)">${esc(p.nick)} · ${ago(p.created)} · 댓글 ${p.comments}</small></span><button class="btn ghost sm" data-mod="posts/${p.id}/${p.hidden?'show':'hide'}">${p.hidden?'다시 보이기':'숨기기'}</button></div>`).join('')||'<div class="empty">글 없음</div>'}</div></div>
     <div class="card"><h3>최근 채팅</h3><div class="mod">${d.chats.map(c=>`<div><span class="${c.hidden?'h':''}"><small style="color:var(--dim)">[${esc(c.room)}] ${esc(c.nick)} · ${ago(c.created)}</small><br>${esc(c.body)}</span><button class="btn ghost sm" data-mod="chat/${c.id}/${c.hidden?'show':'hide'}">${c.hidden?'다시 보이기':'숨기기'}</button></div>`).join('')||'<div class="empty">채팅 없음</div>'}</div></div>
   </div>
-  <p style="color:var(--dim);font-size:12px;margin-top:6px">방문자는 브라우저마다 만들어지는 임의 번호 기준이라 같은 사람이 다른 기기로 오면 따로 세져요. 기간 방문자는 일별 방문자의 합이에요. 관리자로 로그인한 브라우저는 통계에서 빠져요. 기록은 400일 뒤 자동 삭제돼요.</p>`;
-  lineChart('c1',d.daily,S1); lineChart('c2',d.daily,S2);
+  <p style="color:var(--dim);font-size:12px;margin-top:6px">방문자는 브라우저마다 만들어지는 임의 번호 기준이라 같은 사람이 다른 기기로 오면 따로 세져요. 지역은 접속한 인터넷 주소로 추정한 값이라 실제와 다를 수 있어요. 검색엔진 로봇 방문은 빼고 셉니다. 세부 기록(지역·브라우저·머문 시간·이동 경로)은 이번 업데이트 이후 방문부터 쌓여요. 관리자로 로그인한 브라우저는 통계에서 빠져요. 기록은 400일 뒤 자동 삭제돼요.</p>`;
+  lineChart('c1',d.daily,S1); lineChart('c2',d.daily,S2); lineChart('c3',DX,S3);
   document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{ DAYS=+b.dataset.d; load(); });
+  if($('exReset')) $('exReset').onclick=async(e)=>{ e.preventDefault(); if(!confirm('제외 목록을 비울까요? 이 기기는 페이지를 다시 열면 다시 제외됩니다.')) return; try{ await api('admin/exclude/reset',{method:'POST'}); load(); }catch(x){ alert(x.message); } };
   if($('out')) $('out').onclick=()=>{ TOKEN=null; try{ localStorage.removeItem('sonpum_admin'); }catch(e){} loginView(); };
   document.querySelectorAll('[data-mod]').forEach(b=>b.onclick=async()=>{ if(DEMO) return; try{ await api('admin/'+b.dataset.mod,{method:'POST'}); load(); }catch(e){ alert(e.message); } });
 }
 load();
+setInterval(()=>{ if(!DEMO&&TOKEN&&!document.hidden&&DATA) api('admin/stats?days='+DAYS).then(x=>{ DATA=x; const y=scrollY; draw(); scrollTo(0,y); }).catch(()=>{}); },60000);
 }
 </script>
 </body>
