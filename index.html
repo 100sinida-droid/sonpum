@@ -129,6 +129,24 @@ a{color:inherit}
 .tag2.green{border-color:#3ddc9766;color:var(--good)}
 .chart{width:100%;height:200px}
 table.tr{width:100%;border-collapse:collapse;font-size:13.5px}
+.lab-bundle{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}.lab-bundle>span{font-size:12px;color:var(--sub);font-weight:700;min-width:96px}
+.lab-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.lab-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.lab-sel{flex:0 1 240px;min-width:160px;padding:8px 10px}
+.lab-svg{width:100%;height:auto;display:block}
+.lab-lg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-bottom:6px}.lab-lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.lab-bars{display:flex;flex-direction:column;gap:5px;margin-top:6px}.lab-bars .lb{display:grid;grid-template-columns:minmax(90px,150px) 1fr 70px;gap:8px;align-items:center;font-size:13px}
+.lab-bars .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub)}.lab-bars .hi .t{color:var(--text);font-weight:700}
+.lab-bars .b{height:10px;background:#ffffff0d;border-radius:5px;overflow:hidden}.lab-bars .b i{display:block;height:100%;border-radius:5px}.lab-bars b{text-align:right;font-variant-numeric:tabular-nums}
+.lab-2{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}
+.lab-map{width:100%;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.lab-dot{border-radius:50%;border:1.5px solid #fff;cursor:pointer;opacity:.9;box-shadow:0 1px 3px #0006;display:flex;align-items:center;justify-content:center}
+.lab-dot.lbl span{font-size:10.5px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000;white-space:nowrap}
+.lab-tbl{overflow:auto;max-height:620px}
+.lab-note{color:var(--dim);font-size:12px;margin-top:10px;line-height:1.6}
+.lab-cmp th{white-space:nowrap}.lab-cmp td{vertical-align:top}
+.lab-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}.lab-kpis>div{background:var(--panel2);border-radius:10px;padding:10px}.lab-kpis b{display:block;font-size:18px}.lab-kpis small{color:var(--sub);font-size:12px}
+@media(max-width:900px){.lab-2{grid-template-columns:1fr}.lab-kpis{grid-template-columns:1fr 1fr}.lab-bundle>span{min-width:0;width:100%}}
 table.tr td,table.tr th{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left}
 table.tr th{color:var(--sub);font-weight:600;font-size:12px}
 .right{text-align:right!important}
@@ -381,6 +399,7 @@ textarea.memo{width:100%;background:var(--panel2);border:1px solid var(--line);c
     <section class="view" id="v-salary"><div id="salary"></div></section>
     <section class="view" id="v-test"><div id="ptest"></div></section>
     <section class="view" id="v-charts"><div id="charts"></div></section>
+    <section class="view" id="v-lab"><div id="lab"></div></section>
     <section class="view" id="v-about"><div class="card doc" id="about"></div></section>
 
     <section class="view" id="v-rank">
@@ -493,6 +512,7 @@ const NAV=[
  {k:'home',t:'홈',i:'<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/>'},
  {k:'map',t:'임장 지도',i:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>'},
  {k:'list',t:'단지 찾기',i:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'},
+ {k:'lab',t:'분석실',i:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'},
  {k:'videos',t:'영상 피드',i:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/>'},
  {k:'lounge',t:'라운지',i:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'},
  {k:'play',t:'부동산 놀이터',i:'<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>'},
@@ -500,7 +520,7 @@ const NAV=[
  {k:'rank',t:'명예의 전당',i:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3"/>'},
  {k:'dex',t:'단지 도감',i:'<rect x="3" y="4" width="7" height="9" rx="1.5"/><rect x="14" y="4" width="7" height="9" rx="1.5"/><rect x="8.5" y="11" width="7" height="9" rx="1.5"/>'},
  {k:'me',t:'내 임장 일지',i:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>'}];
-const TITLES={home:'홈',map:'임장 지도',list:'단지 찾기',detail:'단지 임장',videos:'영상 피드',cup:'살고 싶은 단지 월드컵',rank:'명예의 전당',me:'내 임장 일지',play:'부동산 놀이터',hilo:'어디가 더 비쌀까?',budget:'내 돈으로 어디 살까',salary:'월급으로 몇 년?',test:'나의 집 성향 테스트',charts:'시세 랭킹',about:'손품협회 안내',lounge:'라운지',dex:'단지 도감'};
+const TITLES={lab:'손품 분석실',home:'홈',map:'임장 지도',list:'단지 찾기',detail:'단지 임장',videos:'영상 피드',cup:'살고 싶은 단지 월드컵',rank:'명예의 전당',me:'내 임장 일지',play:'부동산 놀이터',hilo:'어디가 더 비쌀까?',budget:'내 돈으로 어디 살까',salary:'월급으로 몇 년?',test:'나의 집 성향 테스트',charts:'시세 랭킹',about:'손품협회 안내',lounge:'라운지',dex:'단지 도감'};
 const PLAYK=['cup','hilo','budget','salary','test'];
 
 /* ===== 저장 ===== */
@@ -591,6 +611,7 @@ function render(){
   if(cur==='salary') renderSalary();
   if(cur==='test') renderTest();
   if(cur==='charts') renderCharts();
+  if(cur==='lab'&&window.renderLab) renderLab();
   if(cur==='about') renderAbout();
   if(cur==='lounge') renderLounge();
   if(cur==='dex') renderDex();
@@ -721,8 +742,10 @@ function renderDetail(){
       <div class="card mt"><div class="sec-title"><span class="bar"></span>현장 임장 인증</div>
         <p style="color:var(--sub);font-size:13.5px;margin-bottom:10px">랜선으로 본 단지에 직접 다녀왔다면 인증하세요. 지도에 초록 깃발이 꽂혀요.</p>
         <button class="btn ${st.field?'ghost':''}" id="fieldBtn" style="width:100%">${st.field?'👟 '+st.field+' 다녀옴 (취소하려면 누르기)':'👟 직접 다녀왔어요'}</button></div>
-    </div></div>`;
+    </div></div>
+  <div id="labLong"></div>`;
   renderGuess(c,target,watched||!c.videos.length?1:0);
+  if(window.labDetail) labDetail(c);
   $('cxWrite').onclick=()=>{ if(!S.nick){ $('nickBg').classList.add('on'); return; } LG={view:'write',cat:'임장후기',page:0,cx:c.id,back:c.id}; go('lounge'); };
   (async()=>{ const box=$('cxPosts'); if(location.protocol==='file:'){ box.innerHTML=OFF_MSG; return; }
     try{ const r=await api('posts?cx='+c.id); if(curCx!==c.id||!$('cxPosts')) return;
@@ -1198,10 +1221,11 @@ $('chatIn').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.isComposing) 
 $('nickOk').onclick=()=>{ S.nick=$('nickIn').value.trim()||'익명의 손품러'; save(); $('nickBg').classList.remove('on'); render(); sendVisit(); };
 $('nickIn').addEventListener('keydown',e=>{ if(e.key==='Enter') $('nickOk').click(); });
 trackVisit();
-{ const q=new URLSearchParams(location.search).get('cx'); if(q!=null&&CX[+q]) openCx(+q); else go('home'); }
+{ const P=new URLSearchParams(location.search), q=P.get('cx'), v=P.get('v'); if(q!=null&&CX[+q]) openCx(+q); else if(v&&TITLES[v]&&v!=='detail') go(v); else go('home'); }
 refreshStats().then(()=>{ if(S.nick) sendVisit(); if(cur==='home') renderPoll(); });
 setInterval(refreshStats,30000);
 if(!S.nick){ $('nickBg').classList.add('on'); setTimeout(()=>$('nickIn').focus(),50); }
 </script>
+<script src="lab.js"></script>
 </body>
 </html>

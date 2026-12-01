@@ -1,0 +1,81 @@
+"""손품협회 시장·경제지표 (hist/macro.json)
+
+미국 세인트루이스 연방준비은행 FRED 공개 자료(인증키 없이 CSV 제공)에서
+한국 금리·환율·물가·주택가격 지표를 받아 월 단위로 정리합니다.
+받지 못한 지표는 건너뜁니다.
+"""
+import csv
+import datetime as dt
+import io
+import json
+import os
+from collections import defaultdict
+
+import requests
+
+SERIES = [
+    # (FRED id, 이름, 단위, 변환, 설명)
+    ("IRSTCB01KRM156N", "한국 기준금리", "%", "avg", "한국은행 기준금리(정책금리) 월평균"),
+    ("FEDFUNDS", "미국 기준금리", "%", "avg", "미국 연방기금 실효금리 월평균 — 한미 금리차를 볼 때 함께 보세요"),
+    ("IRLTLT01KRM156N", "한국 국고채 10년 금리", "%", "avg", "장기 시장금리. 주택담보대출 고정금리가 이 흐름을 많이 따라가요"),
+    ("DEXKOUS", "원/달러 환율", "원", "avg", "일별 환율의 월평균"),
+    ("KORCPIALLMINMEI", "소비자물가 상승률", "% (전년 같은 달 대비)", "yoy", "소비자물가지수의 1년 전 대비 변화"),
+    ("QKRN628BIS", "한국 주택가격지수 (BIS)", "2010=100", "q", "국제결제은행이 모은 한국 전국 주택가격지수(분기, 명목)"),
+    ("QKRR628BIS", "한국 실질 주택가격지수 (BIS)", "2010=100", "q", "물가 상승을 뺀 주택가격지수(분기)"),
+]
+START = "2010-01-01"
+
+
+def fetch(sid):
+    r = requests.get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd={START}", timeout=60,
+                     headers={"User-Agent": "Mozilla/5.0 (sonpum macro)"})
+    r.raise_for_status()
+    rows = list(csv.reader(io.StringIO(r.text)))
+    out = []
+    for d, v in rows[1:]:
+        try:
+            out.append((d, float(v)))
+        except ValueError:
+            continue
+    if not out:
+        raise RuntimeError("자료 없음")
+    return out
+
+
+def monthly(rows, how):
+    g = defaultdict(list)
+    for d, v in rows:
+        g[d[:4] + d[5:7]].append(v)
+    m = {k: sum(v) / len(v) for k, v in sorted(g.items())}
+    if how == "yoy":
+        out = {}
+        for k, v in m.items():
+            prev = str(int(k[:4]) - 1) + k[4:]
+            if prev in m and m[prev]:
+                out[k] = (v / m[prev] - 1) * 100
+        m = out
+    if how == "q":  # 분기 첫 달 날짜 → 분기 마지막 달로 표시
+        m = {k[:4] + f"{int(k[4:]) + 2:02d}": v for k, v in m.items()}
+    return [[k, round(v, 2)] for k, v in sorted(m.items())]
+
+
+def main():
+    series = []
+    for sid, name, unit, how, note in SERIES:
+        try:
+            pts = monthly(fetch(sid), how)
+            series.append({"id": sid, "name": name, "unit": unit, "note": note, "pts": pts})
+            print(f"{name}: {len(pts)}개월, 최근 {pts[-1]}", flush=True)
+        except Exception as e:  # noqa: BLE001
+            print(f"{name}({sid}) 건너뜀: {e}", flush=True)
+    if not series:
+        print("받은 지표가 없어 macro.json 을 바꾸지 않았습니다")
+        return
+    os.makedirs("hist", exist_ok=True)
+    with open("hist/macro.json", "w", encoding="utf-8") as f:
+        json.dump({"updated": dt.date.today().isoformat(), "source": "FRED(미국 세인트루이스 연방준비은행)·OECD·BIS 공개 통계",
+                   "series": series}, f, ensure_ascii=False, separators=(",", ":"))
+
+
+if __name__ == "__main__":
+    main()
