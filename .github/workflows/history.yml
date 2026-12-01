@@ -1,0 +1,34 @@
+name: 손품협회 장기 분석 데이터 갱신
+
+on:
+  schedule:
+    - cron: "13 18 * * 6"   # 매주 일요일 한국시간 새벽 3시 13분
+  workflow_dispatch:         # Actions 화면에서 수동 실행
+
+permissions:
+  contents: write
+
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - run: python build_history.py
+      - run: python build_macro.py
+        continue-on-error: true
+      - name: 바뀐 hist 올리기
+        run: |
+          git config user.name "sonpum-bot"
+          git config user.email "sonpum-bot@users.noreply.github.com"
+          git add hist
+          git diff --cached --quiet && echo "변경 없음" && exit 0
+          git commit -m "장기 분석 데이터 갱신 $(date +%F)"
+          git pull --rebase
+          git push
