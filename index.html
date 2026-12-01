@@ -740,7 +740,6 @@ function renderGuess(c,t,watched){
   if(st.guessed){ const g=st.guessed; box.innerHTML=`<div style="text-align:center"><span class="label">${t.a}㎡ · ${t.f}층 · 20${t.d.slice(0,2)}.${t.d.slice(2,4)}.${t.d.slice(4)} 계약</span>
     <div style="display:flex;justify-content:center;gap:24px;margin:12px 0"><div><span class="label">내 답</span><div style="font-size:20px;font-weight:800">${fmt(g.g)}</div></div><div><span class="label">실제</span><div style="font-size:20px;font-weight:800;color:var(--good)">${fmt(t.p)}</div></div></div>
     <b style="color:${g.err<=.05?'var(--good)':g.err<=.15?'var(--mid)':'var(--bad)'}">오차 ${(g.err*100).toFixed(1)}% · +${g.pts} XP</b></div>`; return; }
-  if(!watched){ box.innerHTML='<div class="lock">🔒 이 단지 영상을 한 편 이상 보면 열려요.<br><small>영상으로 임장한 감으로 최근 거래가를 맞혀 보세요.</small></div>'; return; }
   const MIN=10000,MAX=1500000; let g=Math.round((c.series.length?c.series[0].p:100000)*(0.65+rng(hash(c.name+t.d))()*0.7)/1000)*1000;
   const toPos=v=>Math.round(Math.log(v/MIN)/Math.log(MAX/MIN)*1000), toVal=p=>Math.round(MIN*Math.pow(MAX/MIN,p/1000)/100)*100;
   box.innerHTML=`<div class="guess-box" style="text-align:center"><span class="label">가장 최근 거래 · ${t.a}㎡ · ${t.f}층 · 20${t.d.slice(0,2)}.${t.d.slice(2,4)}.${t.d.slice(4)} 계약</span>
