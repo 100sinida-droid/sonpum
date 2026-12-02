@@ -33,7 +33,7 @@ function lines(series,opt={}){
   const labels=opt.labels||[...new Set(series.flatMap(s=>s.pts.map(p=>p[0])))].sort(); const xi=Object.fromEntries(labels.map((l,i)=>[l,i]));
   const X=i=>P+(W-P-14)*(labels.length<2?.5:i/(labels.length-1)), Y=v=>H-B-(H-B-14)*(v-mn)/(mx-mn); const f=opt.fmt||(v=>Math.round(v).toLocaleString());
   let g=`<svg class="lab-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">`;
-  for(let k=0;k<=4;k++){ const v=mn+(mx-mn)*k/4; g+=`<line x1="${P}" x2="${W-14}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2a2a35"/><text x="${P-6}" y="${Y(v)+4}" fill="#6b6b7b" font-size="10.5" text-anchor="end">${f(v)}</text>`; }
+  for(let k=0;k<=4;k++){ const v=mn+(mx-mn)*k/4; g+=`<line x1="${P}" x2="${W-14}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e6e8ee"/><text x="${P-6}" y="${Y(v)+4}" fill="#6b6b7b" font-size="10.5" text-anchor="end">${f(v)}</text>`; }
   const step=Math.max(1,Math.ceil(labels.length/8)); labels.forEach((l,i)=>{ if(i%step===0||(i===labels.length-1&&i%step>=step/2)) g+=`<text x="${X(i)}" y="${H-8}" fill="#6b6b7b" font-size="10.5" text-anchor="middle">${esc(opt.xl?opt.xl(l):l)}</text>`; });
   if(opt.ref!=null) g+=`<line x1="${P}" x2="${W-14}" y1="${Y(opt.ref)}" y2="${Y(opt.ref)}" stroke="#9a9aab" stroke-dasharray="4 4"/>`;
   series.forEach((s,si)=>{ const c=s.color||COLORS[si%COLORS.length]; let d='',pen=false;

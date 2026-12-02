@@ -90,6 +90,31 @@ def rows_of(text, need):
     return out
 
 
+def get_rows(sess, code, name, frm, to, kind, need):
+    """분기 단위로 나눠 받고, 머리글이 없거나 끊긴 응답은 다시 받습니다."""
+    d0, d1 = dt.date.fromisoformat(frm), dt.date.fromisoformat(to)
+    out = []
+    cur = d0
+    while cur <= d1:
+        qm = ((cur.month - 1) // 3 + 1) * 3
+        end = (dt.date(cur.year + (qm == 12), qm % 12 + 1, 1) - dt.timedelta(days=1))
+        end = min(end, d1)
+        for attempt in range(5):
+            try:
+                text = fetch_csv(sess, code, name, cur.isoformat(), end.isoformat(), kind)
+                if not text.rstrip().endswith('"'):
+                    raise RuntimeError("응답이 중간에 끊김")
+                out += rows_of(text, need)
+                break
+            except Exception as e:  # noqa: BLE001
+                print(f"  {name} {cur}~{end} 다시 받기 {attempt + 1}/5: {e}", flush=True)
+                time.sleep(20)
+        else:
+            raise RuntimeError(f"{name} {cur}~{end} 자료를 받지 못했습니다")
+        cur = end + dt.timedelta(days=1)
+    return out
+
+
 def num(s):
     try:
         return float(str(s).replace(",", ""))
@@ -136,7 +161,13 @@ def main():
     today = dt.date.today()
     sess = requests.Session()
     sess.headers["User-Agent"] = "Mozilla/5.0 (sonpum history builder)"
-    sess.get(f"{BASE}/pt/xls/xls.do?mobileAt=", timeout=60)
+    for attempt in range(5):
+        try:
+            sess.get(f"{BASE}/pt/xls/xls.do?mobileAt=", timeout=60)
+            break
+        except Exception as e:  # noqa: BLE001
+            print(f"  국토부 사이트 연결 재시도 {attempt + 1}/5: {e}", flush=True)
+            time.sleep(30)
 
     # 모으는 곳
     reg_n = defaultdict(lambda: defaultdict(int))                     # region -> ym -> 건수
@@ -160,7 +191,7 @@ def main():
         frm = f"{y}-01-01"
         to = min(dt.date(y, 12, 31), today).isoformat()
         for code, name, short in SIDO:
-            rows = rows_of(fetch_csv(sess, code, name, frm, to, "1"), SALE)
+            rows = get_rows(sess, code, name, frm, to, "1", SALE)
             ok = 0
             for r in rows:
                 if r["해제사유발생일"] not in ("-", ""):
@@ -203,7 +234,7 @@ def main():
         to = min(dt.date(y, 12, 31), today).isoformat()
         for code, name, short in SIDO:
             try:
-                rows = rows_of(fetch_csv(sess, code, name, frm, to, "2"), RENT)
+                rows = get_rows(sess, code, name, frm, to, "2", RENT)
             except RuntimeError as e:
                 print(f"전월세 {short} {y}: 건너뜀 ({e})", flush=True)
                 continue

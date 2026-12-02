@@ -93,7 +93,13 @@ def main():
     to = today.isoformat()
     sess = requests.Session()
     sess.headers["User-Agent"] = "Mozilla/5.0 (sonpum data updater)"
-    sess.get(f"{BASE}/pt/xls/xls.do?mobileAt=", timeout=60)
+    for attempt in range(5):
+        try:
+            sess.get(f"{BASE}/pt/xls/xls.do?mobileAt=", timeout=60)
+            break
+        except Exception as e:  # noqa: BLE001
+            print(f"  국토부 사이트 연결 재시도 {attempt + 1}/5: {e}", flush=True)
+            time.sleep(30)
 
     groups = defaultdict(list)
     for code, name, short in SIDO:
