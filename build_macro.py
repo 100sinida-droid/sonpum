@@ -93,7 +93,7 @@ def kosis_series(have):
     import re
     out = []
     for sid, name, unit, how, note, job, pat, fred in KOSIS_KR:
-        if fred and fred in have:
+        if (fred and fred in have) or sid in have:
             continue
         try:
             got = K2.build(sid, years=16, prds=("M",), recent=True, **job)
@@ -116,6 +116,62 @@ def kosis_series(have):
     return out
 
 
+ECOS_KEY = os.environ.get("ECOS_KEY", "").strip()
+ECOS = [  # (id, 이름, 단위, 통계표, 주기, 항목코드, 설명, 대신하는 FRED id)
+    ("K_RATE", "한국 기준금리", "%", "722Y001", "M", "0101000", "한국은행 기준금리(한국은행 ECOS)", "IRSTCB01KRM156N"),
+    ("K_KTB", "한국 국고채 3년 금리", "%", "721Y001", "M", "5020000", "국고채 3년 월평균(한국은행 ECOS). 주택담보대출 고정금리가 이 흐름을 많이 따라가요", "IRLTLT01KRM156N"),
+    ("K_KTB10", "한국 국고채 10년 금리", "%", "721Y001", "M", "5050000", "국고채 10년 월평균(한국은행 ECOS)", None),
+    ("K_FX", "원/달러 환율", "원", "731Y004", "M", "0000001", "원/달러 월평균 매매기준율(한국은행 ECOS)", "DEXKOUS"),
+]
+
+
+def ecos_series(have):
+    if not ECOS_KEY:
+        print("ECOS_KEY 가 없어 한국은행 ECOS 지표를 건너뜁니다", flush=True)
+        return []
+    out, y0 = [], dt.date.today().year - 16
+    for sid, name, unit, stat, cyc, item, note, fred in ECOS:
+        if sid in have or (fred and fred in have):
+            continue
+        url = f"https://ecos.bok.or.kr/api/StatisticSearch/{ECOS_KEY}/json/kr/1/10000/{stat}/{cyc}/{y0}01/{dt.date.today():%Y%m}/{item}"
+        try:
+            j = requests.get(url, timeout=40).json()
+            rows = (j.get("StatisticSearch") or {}).get("row") or []
+            if not rows:
+                print(f"  {name}(ECOS) 자료 없음: {str(j)[:160]}", flush=True)
+                continue
+            if stat == "731Y004":  # 같은 항목에 평균·말일 값이 함께 오면 평균만
+                avg = [r for r in rows if "평균" in str(r.get("ITEM_NAME2") or "")]
+                rows = avg or rows
+            pts = [[r["TIME"], round(float(r["DATA_VALUE"]), 2)] for r in rows if r.get("DATA_VALUE") not in (None, "", "-")]
+            pts.sort()
+            if len(pts) < 12:
+                continue
+            out.append({"id": sid, "name": name, "unit": unit, "note": note, "pts": pts, "g": "kr"})
+            print(f"{name}(ECOS): {len(pts)}개월, 최근 {pts[-1]}", flush=True)
+        except Exception as e:  # noqa: BLE001
+            print(f"  {name}(ECOS) 실패: {e}", flush=True)
+    return out
+
+
+def fx_frankfurter(have):
+    """키 없이 받는 원/달러 환율 (유럽중앙은행 기준환율, frankfurter.app) 월평균."""
+    if "K_FX" in have or "DEXKOUS" in have:
+        return []
+    y0 = dt.date.today().year - 16
+    try:
+        j = requests.get(f"https://api.frankfurter.app/{y0}-01-01..?from=USD&to=KRW", timeout=60).json()
+        rows = [[d, v["KRW"]] for d, v in sorted((j.get("rates") or {}).items()) if v.get("KRW")]
+        pts = monthly(rows, "avg")
+        if len(pts) < 12:
+            return []
+        print(f"원/달러 환율(frankfurter): {len(pts)}개월, 최근 {pts[-1]}", flush=True)
+        return [{"id": "K_FX", "name": "원/달러 환율", "unit": "원", "note": "월평균 원/달러 환율(유럽중앙은행 기준환율)", "pts": pts, "g": "kr"}]
+    except Exception as e:  # noqa: BLE001
+        print("  원/달러 환율(frankfurter) 실패:", e, flush=True)
+        return []
+
+
 def main():
     series, fails = [], 0
     for sid, name, unit, how, note in SERIES:
@@ -129,13 +185,15 @@ def main():
         except Exception as e:  # noqa: BLE001
             fails += 1
             print(f"{name}({sid}) 건너뜀: {e}", flush=True)
+    series += ecos_series({s["id"] for s in series})
     series += kosis_series({s["id"] for s in series})
+    series += fx_frankfurter({s["id"] for s in series})
     if not series:
         print("받은 지표가 없어 macro.json 을 바꾸지 않았습니다")
         return
     os.makedirs("hist", exist_ok=True)
     with open("hist/macro.json", "w", encoding="utf-8") as f:
-        json.dump({"updated": dt.date.today().isoformat(), "source": "FRED(미국 세인트루이스 연방준비은행)·OECD·BIS·KOSIS(한국은행·통계청) 공개 통계",
+        json.dump({"updated": dt.date.today().isoformat(), "source": "FRED(미국 세인트루이스 연방준비은행)·OECD·BIS·한국은행 ECOS·KOSIS(통계청)·유럽중앙은행 공개 통계",
                    "series": series}, f, ensure_ascii=False, separators=(",", ":"))
 
 
