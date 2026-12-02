@@ -8,7 +8,7 @@ const BUNDLES=[
   ['지역분석·비교',[['index','가격지수'],['volume','거래량 증감'],['rcmp','지역 비교'],['agesize','년식·평형 흐름'],['season','거래 성수기']]],
   ['전세',[['jr','전세가율'],['jtrend','매매·전세 추이'],['gap','갭 작은 단지']]],
   ['흐름·기술적분석',[['flow','흐름분석'],['tech','기술적분석'],['dmap','데이터맵']]],
-  ['시장·경제지표',[['macro','시장 지표']]],
+  ['시장·경제지표',[['supply','입주·분양'],['macro','시장 지표']]],
 ];
 const COLORS=['#e8364a','#6a5ae0','#14a46c','#d98a00','#2f8fd6','#ff7a45'];
 const pct=v=>(v>=0?'+':'')+v.toFixed(1)+'%';
@@ -224,6 +224,33 @@ async gap(){
   bindSido(); document.querySelectorAll('[data-cap]').forEach(b=>b.onclick=()=>{ LAB.cap=+b.dataset.cap; renderLab(); });
 },
 /* ─────────── 시장·경제지표 ─────────── */
+async supply(){
+  let SP; try{ SP=await getJSON('/hist/supply.json'); }catch(e){ $('labBody').innerHTML=card('입주·분양','<div class="empty">입주·분양 자료를 아직 만들지 않았어요. 매일 새벽에 새로 받아 와요.</div>'); return; }
+  const regs=['수도권','서울','경기','인천',...Object.keys(SP.mv).filter(k=>k.includes(' ')).sort()];
+  const k=regs.includes(LAB.sreg)?LAB.sreg:'수도권'; LAB.sreg=k;
+  const t=new Date(), ym=(d)=>String(d.getFullYear())+String(d.getMonth()+1).padStart(2,'0'), add=(n)=>{ const d=new Date(t.getFullYear(),t.getMonth()+n,1); return ym(d); };
+  const cur=add(0), mv=SP.mv[k]||{}, pb=SP.pb[k]||{};
+  const sumR=(o,a,b)=>Object.entries(o).filter(([m])=>m>=a&&m<b).reduce((s,[,v])=>s+v,0);
+  const next12=sumR(mv,cur,add(12)), next24=sumR(mv,add(12),add(24)), last12=sumR(mv,add(-12),cur), pbY=sumR(pb,add(-12),cur);
+  const months=[]; for(let i=-24;i<36;i++) months.push(add(i));
+  const W=760,H=240,P=48,B=28, mx=Math.max(1,...months.map(m=>mv[m]||0)), bw=(W-P-14)/months.length;
+  let g=`<svg class="lab-svg" viewBox="0 0 ${W} ${H}">`;
+  for(let q=0;q<=4;q++){ const v=mx*q/4, y=H-B-(H-B-14)*q/4; g+=`<line x1="${P}" x2="${W-14}" y1="${y}" y2="${y}" stroke="#e6e8ee"/><text x="${P-6}" y="${y+4}" fill="#6b7280" font-size="10.5" text-anchor="end">${Math.round(v).toLocaleString()}</text>`; }
+  months.forEach((m,i)=>{ const v=mv[m]||0, h=(H-B-14)*v/mx, x=P+i*bw; g+=`<rect x="${x+1}" y="${H-B-h}" width="${Math.max(1,bw-2)}" height="${h}" rx="2" fill="${m<cur?'#b8bcc6':m===cur?'#e8364a':'#ff7a45'}"><title>${ymL(m)} ${v.toLocaleString()}세대</title></rect>`; if(i%6===0) g+=`<text x="${x+bw/2}" y="${H-8}" fill="#6b7280" font-size="10.5" text-anchor="middle">${ymL(m)}</text>`; });
+  g+=`<line x1="${P+24*bw}" x2="${P+24*bw}" y1="14" y2="${H-B}" stroke="#e8364a" stroke-dasharray="4 4"/></svg>`;
+  const sido=k.split(' ')[0]; const guRank=Object.keys(SP.mv).filter(r=>r.includes(' ')&&(k==='수도권'||r.startsWith(sido))).map(r=>({k:r,v:sumR(SP.mv[r],cur,add(24))})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+  const inK=x=>k==='수도권'||x.r===k||x.r.startsWith(k+' ')||(x.r.split(' ')[0]===k);
+  const sch=SP.sch.filter(inK), up=SP.up.filter(inK);
+  const lk=x=>x.u?`<a href="${esc(x.u)}" target="_blank" rel="noopener" style="color:var(--accent)">공고 ↗</a>`:'';
+  $('labBody').innerHTML=card('입주·분양 물량 · '+esc(k),`<div class="lab-row"><select class="search lab-sel" id="supReg">${regs.map(r=>`<option ${r===k?'selected':''}>${esc(r)}</option>`).join('')}</select></div>
+    <div class="lab-kpis"><div><small>앞으로 12개월 입주</small><b>${next12.toLocaleString()}세대</b></div><div><small>그다음 12개월 입주</small><b>${next24.toLocaleString()}세대</b></div><div><small>지난 12개월 입주</small><b>${last12.toLocaleString()}세대</b></div><div><small>지난 12개월 분양 공고</small><b>${pbY.toLocaleString()}세대</b></div></div>
+    <div class="lab-lg"><span><i style="background:#b8bcc6"></i>지난 입주</span><span><i style="background:#ff7a45"></i>입주 예정</span></div>${g}`,
+    '청약홈 분양 공고의 입주 예정월과 공급 세대수를 모았어요. 청약으로 나온 물량 기준이라 재건축·재개발 조합원 몫이나 청약홈 이전(2020년 이전) 공고는 빠져서 실제 입주 물량보다 적게 잡혀요. 자료: '+esc(SP.source)+' · '+esc(SP.updated))+
+    (guRank.length?card('지역별 앞으로 2년 입주 예정',`<div class="lab-tbl" style="max-height:460px">${bars(guRank.map(x=>({k:x.k,v:x.v,c:'#ff7a45'})),{fmt:v=>v.toLocaleString()+'세대'})}</div>`):'')+
+    card('다가오는 청약 일정',sch.length?`<div class="lab-tbl"><table class="tr"><tr><th>단지</th><th>청약 접수</th><th>당첨 발표</th><th>세대</th><th>입주 예정</th><th></th></tr>${sch.slice(0,60).map(x=>`<tr><td><b>${esc(x.n)}</b><br><small style="color:var(--sub)">${esc(x.a)}${x.c?' · '+esc(x.c):''}</small></td><td>${esc(x.rb)}${x.re&&x.re!==x.rb?' ~ '+esc(x.re.slice(5)):''}</td><td>${esc(x.w)}</td><td>${x.h.toLocaleString()}</td><td>${x.mv?ymL(x.mv):'-'}</td><td>${lk(x)}</td></tr>`).join('')}</table></div>`:'<div class="empty">이 지역에 곧 열리는 청약이 없어요.</div>')+
+    card('입주 예정 단지',up.length?`<div class="lab-tbl" style="max-height:620px"><table class="tr"><tr><th>입주 예정</th><th>단지</th><th>공급 세대</th><th></th></tr>${up.slice(0,300).map(x=>`<tr><td><b>${ymL(x.mv)}</b></td><td><b>${esc(x.n)}</b><br><small style="color:var(--sub)">${esc(x.a)}${x.c?' · '+esc(x.c):''}</small></td><td>${x.h.toLocaleString()}</td><td>${lk(x)}</td></tr>`).join('')}</table></div>`:'<div class="empty">입주 예정 단지가 없어요.</div>');
+  $('supReg').onchange=e=>{ LAB.sreg=e.target.value; renderLab(); };
+},
 async macro(){
   let m=null; try{ m=await getJSON('/hist/macro.json'); }catch(e){}
   if(!m||!m.series){ $('labBody').innerHTML=card('시장·경제지표','<div class="empty">기준금리·주택담보대출 금리·미분양·인구 이동 같은 지표는 준비 중이에요.</div>'); return; }
