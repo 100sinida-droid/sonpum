@@ -122,17 +122,20 @@ def stores():
         if nm and ("음식" in nm or nm == "소매"):
             lcls[nm] = cd
     print(f"  시·군·구 코드 {len(SGG_CD)}개 · 업소 수 집계 {list(lcls)}", flush=True)
-    fails = 0
+    fails, t0 = 0, time.time()
     for cd, reg in sorted(SGG_CD.items()):
+        if fails >= 25 or time.time() - t0 > 40 * 60:
+            print(f"  업소 수 집계 중단 (연속 실패 {fails}번 또는 40분 넘음)", flush=True)
+            break
         for nm, lc in lcls.items():
-            if fails >= 4:
-                break
             prm = {"divId": "signguCd", "key": cd, "numOfRows": 1, "pageNo": 1, "type": "json"}
             if lc:
                 prm["indsLclsCd"] = lc
             try:
-                js = get(f"{SBASE}/storeListInDong", prm, tries=1, timeout=15)
+                time.sleep(0.5)
+                js = get(f"{SBASE}/storeListInDong", prm, tries=2, timeout=25)
                 n = int((js.get("body") or {}).get("totalCount") or 0)
+                fails = 0
             except Exception as e:  # noqa: BLE001
                 fails += 1
                 print(f"  {reg} {nm} 건수 실패: {e}", flush=True)
@@ -149,7 +152,8 @@ def facilities():
     import re as _re
     out = defaultdict(lambda: {"화장시설": 0, "봉안시설": 0, "list": []})
     ok = 0
-    for kind, path in (("화장시설", "ODMS_DATA_05_1/callData05_1Api"), ("봉안시설", "ODMS_DATA_07_1/callData07_1Api")):
+    for kind, paths in (("화장시설", ("ODMS_DATA_05_1/callData05_1Api", "ODMS_DATA_05/callData05Api")), ("봉안시설", ("ODMS_DATA_07_1/callData07_1Api", "ODMS_DATA_07/callData07Api"))):
+      for path in paths:
         page, got = 1, 0
         while page <= 30:
             try:
@@ -161,8 +165,8 @@ def facilities():
             items = []
             try:
                 js = json.loads(txt)
-                body = js.get("body") or (js.get("response") or {}).get("body") or {}
-                it = body.get("items") or []
+                body = js.get("body") or (js.get("response") or {}).get("body") or js
+                it = body.get("items") or js.get("items") or js.get("data") or []
                 if isinstance(it, dict):
                     it = it.get("item") or []
                 items = it if isinstance(it, list) else [it]
@@ -174,19 +178,25 @@ def facilities():
             if not items:
                 break
             for it in items:
-                reg = region_of(f"{it.get('ctpv', '')} {it.get('sigungu', '')}") or reg_from(it.get("addr"))
+                sd = it.get("ctpv") or it.get("ctpvNm") or it.get("sido") or it.get("ctprvnNm") or ""
+                adr = next((str(it[k]) for k in ("addr", "rdnmadr", "lnmadr", "roadAddr", "address", "adres", "lctn", "fcltAddr") if it.get(k) and str(it[k]) != "null"), "")
+                reg = region_of(f"{sd} {it.get('sigungu', '')}".strip()) or reg_from(adr) or region_of(str(it.get("sigungu") or ""))
+                if not reg and got == 0 and page == 1:
+                    print(f"  {kind} 지역 못 찾음 예시: {dict(list(it.items())[:25])}", flush=True)
                 if not reg:
                     continue
                 got += 1
                 for k in (reg, reg.split()[0]):
                     out[k][kind] += 1
                 if len(out[reg]["list"]) < 12:
-                    out[reg]["list"].append(f"{kind[:2]}·{(it.get('fcltNm') or '').strip()}")
+                    out[reg]["list"].append(f"{kind[:2]}·{str(it.get('fcltNm') or it.get('fcltyNm') or it.get('fcltNmKr') or it.get('instNm') or '').strip()}")
             if len(items) < 500:
                 break
             page += 1
         print(f"  {kind} {got}곳", flush=True)
         ok += got
+        if got:
+            break
     if not ok:
         raise RuntimeError("기피시설 자료를 받지 못했어요")
     return {k: v for k, v in out.items()}
@@ -207,6 +217,11 @@ def main():
             out[key] = fn()
             if not out[key]:
                 raise RuntimeError("빈 결과")
+            if key == "store" and old.get("store"):  # 이번에 못 센 지역은 지난번 값을 이어 씁니다
+                for reg, v in old["store"].items():
+                    cur = out[key].setdefault(reg, {})
+                    for k2, n2 in v.items():
+                        cur.setdefault(k2, n2)
             print(f"{key}: 지역 {len(out[key])}곳", flush=True)
         except Exception as e:  # noqa: BLE001
             print(f"{key} 실패 (활용신청 승인 전이면 정상): {e}", flush=True)
