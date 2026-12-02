@@ -53,7 +53,7 @@ def schools():
     page, total = 1, None
     while True:
         js = get(url, {"pageNo": page, "numOfRows": 1000, "type": "json"})
-        body = (js.get("response") or {}).get("body") or {}
+        body = (js.get("response") or {}).get("body") or js.get("body") or {}
         items = body.get("items") or []
         if isinstance(items, dict):
             items = items.get("item") or []
