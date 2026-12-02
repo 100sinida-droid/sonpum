@@ -24,9 +24,9 @@ SIDO = {"서울": "서울", "서울특별시": "서울", "경기": "경기", "�
 
 def call(svc, **params):
     params = {"KEY": KEY, "Type": "json", **params}
-    for attempt in range(5):
+    for attempt in range(3):
         try:
-            r = requests.get(f"{BASE}/{svc}", params=params, timeout=90)
+            r = requests.get(f"{BASE}/{svc}", params=params, timeout=60)
             r.raise_for_status()
             j = r.json()
             body = j.get(svc.replace(".do", ""))
@@ -37,8 +37,8 @@ def call(svc, **params):
             rows = body[1].get("row", []) if len(body) > 1 else []
             return total, rows
         except Exception as e:  # noqa: BLE001
-            print(f"  R-ONE {svc} 재시도 {attempt + 1}/5: {e}", flush=True)
-            time.sleep(8)
+            print(f"  R-ONE {svc} 재시도 {attempt + 1}/3: {e}", flush=True)
+            time.sleep(5)
     raise RuntimeError(f"R-ONE {svc} 응답 없음")
 
 
@@ -69,6 +69,9 @@ def region(full):
     sd = next((SIDO[p] for p in parts if p in SIDO), None)
     if not sd:
         return "수도권" if parts and parts[-1] == "수도권" else None
+    last = parts[-1]
+    if last not in SIDO and not (re.search(r"[시군구]$", last) and not last.endswith("권")):
+        return None  # '강북지역', '도심권' 같은 묶음은 건너뜀
     i = next(k for k, p in enumerate(parts) if p in SIDO)
     rest = [p for p in parts[i + 1:] if re.search(r"[시군구]$", p) and not p.endswith("권")]
     return sd + (" " + " ".join(rest[:2]) if rest else "")
@@ -89,25 +92,35 @@ def probe(tbl, cyc):
 
 
 def periods(cyc, years):
-    y = dt.date.today().year
+    """한 시점씩 받습니다(기간을 한꺼번에 요청하면 R-ONE 서버가 연결을 끊어요)."""
+    t = dt.date.today()
     if cyc == "WK":
-        return [(f"{yy}{a:02d}", f"{yy}{b:02d}") for yy in range(y - years + 1, y + 1) for a, b in ((1, 13), (14, 26), (27, 39), (40, 53))]
+        out, d = [], t - dt.timedelta(days=365 * years)
+        while d <= t:
+            iy, iw, _ = d.isocalendar()
+            out.append(f"{iy}{iw:02d}")
+            d += dt.timedelta(days=7)
+        return sorted(set(out))
     if cyc == "MM":
-        return [(f"{yy}01", f"{yy}12") for yy in range(y - years + 1, y + 1)]
-    return [(str(y - years), str(y))]
+        return [f"{y}{m:02d}" for y in range(t.year - years + 1, t.year + 1) for m in range(1, 13) if (y, m) <= (t.year, t.month)]
+    return [str(y) for y in range(t.year - years, t.year + 1)]
 
 
 def series(tbl, cyc, years, item_pat=None):
     probe(tbl, cyc)
     rows = []
-    for a, b in periods(cyc, years):
+    fails = 0
+    for p in periods(cyc, years):
         try:
-            got = all_rows("SttsApiTblData.do", STATBL_ID=tbl, DTACYCLE_CD=cyc, START_WRTTIME=a, END_WRTTIME=b)
+            got = all_rows("SttsApiTblData.do", STATBL_ID=tbl, DTACYCLE_CD=cyc, WRTTIME_IDTFR_ID=p)
         except Exception as e:  # noqa: BLE001
-            print(f"  {tbl} {a}~{b} 실패: {e}", flush=True)
+            print(f"  {tbl} {p} 실패: {e}", flush=True)
+            fails += 1
+            if fails >= 5 and not rows:
+                break
             continue
         rows += got
-        time.sleep(0.5)
+        time.sleep(0.2)
     if rows:
         print(f"  {tbl}: {len(rows)}행 · 예시 {rows[0]}", flush=True)
     data = defaultdict(lambda: defaultdict(dict))
