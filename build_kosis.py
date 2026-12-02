@@ -243,25 +243,36 @@ def build_population(end):
 
 
 def build_income():
-    ts = find_table(["시군구별 근로소득 연말정산", "근로소득 연말정산 신고현황 시군구", "주소지별 근로소득"], "133",
-                    ["근로소득"], prefer=("시군구", "주소지"))
-    for t in ts[:3]:
-        rows = fetch_table("133", t["TBL_ID"], "2015", dt.date.today().strftime("%Y"), prd="Y")
+    """국세청 시·군·구별 근로소득(연말정산) 표를 찾습니다. 일용근로 표는 빼고, 시군구가 20곳 넘게 나오는 표만 씁니다."""
+    words = ["시군구별 근로소득 연말정산", "근로소득 연말정산 신고현황", "주소지별 근로소득 연말정산",
+             "시·군·구별 근로소득", "근로소득 시군구", "종합소득 시군구"]
+    ts = [t for t in find_table(words, "133", ["소득"], prefer=("시군구", "시·군·구", "주소지", "연말정산"))
+          if "일용" not in t["TBL_NM"] and ("근로" in t["TBL_NM"] or "종합소득" in t["TBL_NM"])]
+    for t in ts[:8]:
+        try:
+            rows = fetch_table("133", t["TBL_ID"], "2015", dt.date.today().strftime("%Y"), prd="Y")
+        except Exception as e:  # noqa: BLE001
+            print("  표 실패:", t["TBL_ID"], e, flush=True)
+            continue
         if not rows:
             continue
-        print(f"  소득 사용: {t['TBL_ID']} {t['TBL_NM']} {len(rows)}행", flush=True)
-        print("  분류 예시:", [(r.get("C1_NM"), r.get("C2_NM"), r.get("ITM_NM"), r.get("UNIT_NM")) for r in rows[:15]], flush=True)
+        print(f"  소득 시도: {t['TBL_ID']} {t['TBL_NM']} {len(rows)}행", flush=True)
+        print("  분류 예시:", [(r.get("C1_NM"), r.get("C2_NM"), r.get("ITM_NM"), r.get("UNIT_NM")) for r in rows[:12]], flush=True)
         data = defaultdict(lambda: defaultdict(dict))
         for r, reg in zip(rows, regions_in_order(rows, 3)):
             if not reg:
                 continue
             itm = r.get("ITM_NM", "")
+            if r.get("C2_NM") and r.get("C2_NM") not in ("계", "합계", "소계") and not re.search(r"[시군구]$", r.get("C2_NM", "")):
+                itm = f"{itm} · {r['C2_NM']}"
             try:
                 v = float(str(r.get("DT", "")).replace(",", ""))
             except ValueError:
                 continue
             data[reg][itm][r["PRD_DE"]] = v
-        if data:
+        gu = [k for k in data if " " in k]
+        print(f"  시군구 {len(gu)}곳", flush=True)
+        if len(gu) >= 20:
             return {"table": t["TBL_NM"], "unit": rows[0].get("UNIT_NM", ""),
                     "R": {reg: {k: dict(sorted(v.items())) for k, v in d.items()} for reg, d in data.items()}}
     return None
@@ -307,10 +318,14 @@ def main():
         print("  인구수 실패:", e, flush=True)
         pop = None
     inc = old.get("inc")
-    if not inc or dt.date.today().weekday() == 6:
+    if not inc or len([k for k in inc.get("R", {}) if " " in k]) < 20 or dt.date.today().weekday() == 6:
         print("소득 통계표 찾는 중…", flush=True)
         try:
-            inc = build_income() or inc
+            got = build_income()
+            if got:
+                inc = got
+            elif inc and len([k for k in inc.get("R", {}) if " " in k]) < 20:
+                inc = None  # 시도만 있는 엉뚱한 표는 버립니다
         except Exception as e:  # noqa: BLE001
             print("  소득 실패:", e, flush=True)
     out = {"updated": dt.date.today().isoformat(),
