@@ -72,6 +72,19 @@ def fetch_q(org, tbl, y0, y1):
     return []
 
 
+def national(rows, ncls=3):
+    """지역 구분이 없는 표(통화량 등): 분류 이름을 항목으로 써서 '전국'에 모읍니다."""
+    out = defaultdict(dict)
+    for r in rows:
+        nms = [r.get(f"C{i}_NM", "").strip() for i in range(1, ncls + 1)]
+        itm = " · ".join([n for n in nms if n] or [r.get("ITM_NM", "").strip()])
+        try:
+            out[itm][r["PRD_DE"]] = float(str(r.get("DT", "")).replace(",", ""))
+        except ValueError:
+            continue
+    return {"전국": {i: dict(sorted(s.items())) for i, s in out.items()}} if out else {}
+
+
 def regional(rows, ncls=3):
     """행마다 지역 이름(전국·시도·시군구)과 항목 이름을 붙입니다."""
     regs = K.regions_in_order(rows, ncls)
@@ -109,6 +122,8 @@ def build(name, words, must, avoid=(), orgs=None, prefer=(), years=10, prds=("M"
             continue
         sample(rows)
         R = regional(rows)
+        if not R and min_regions <= 1:
+            R = national(rows)
         print(f"  {t['TBL_ID']} {t['TBL_NM']}: {len(rows)}행, 지역 {len(R)}곳, 주기 {prd}", flush=True)
         if len(R) >= min_regions:
             return {"table": t["TBL_NM"], "id": t["TBL_ID"], "org": t.get("ORG_ID"), "prd": prd, "unit": rows[0].get("UNIT_NM", ""), "R": R}

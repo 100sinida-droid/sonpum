@@ -938,11 +938,16 @@ async afford(){
     blocks.push(card('지역별 가계대출',`<div class="lab-row">${regPick('lnReg',regs,k)}</div>${it?lines([{name:'잔액',pts:Object.keys(it.s).sort().slice(-120).map(p=>[p,it.s[p]]),color:'#2f6fd6'}],{xl:qL(K2.loan),fmt:v=>Math.round(v).toLocaleString()})+`<span class="label" style="display:block;margin-top:8px">1년 전보다 증가율</span>`+lines([{name:'증가율',pts:yoy(it.s).slice(-120),color:'#e8364a'}],{xl:qL(K2.loan),fmt:v=>v.toFixed(1)+'%',ref:0,h:160}):'<div class="empty">자료 없음</div>'}
       ${rank.length?`<span class="label" style="display:block;margin-top:8px">지역별 1년 증가율</span>${bars(rank.map(x=>({k:x.k,v:x.v,c:x.v>=0?'#e8364a':'#2f6fd6'})),{fmt:pct})}`:''}`,'가계대출이 빠르게 늘면 집을 사려는 수요가 강하다는 신호예요. 단위: '+esc(K2.loan.unit||'')+' · 자료: '+esc(K2.loan.table||'한국은행')));
   }
-  if(K2.m2&&K2.m2.R){ const it=seriesOf(K2.m2,availRegions(K2.m2).includes('전국')?'전국':availRegions(K2.m2)[0],/M2|평잔|말잔/); if(it){ const ks=Object.keys(it.s).sort();
+  if(K2.m2&&K2.m2.R){ const it=seriesOf(K2.m2,availRegions(K2.m2).includes('전국')?'전국':availRegions(K2.m2)[0],/^M2[^·]*$/)||seriesOf(K2.m2,'전국',/M2/); if(it){ const ks=Object.keys(it.s).sort();
     const yoy=ks.map(p=>{ const q=String(+p.slice(0,4)-1)+p.slice(4); return [p,it.s[q]?(it.s[p]/it.s[q]-1)*100:null]; });
     blocks.push(card('통화량 (M2)',lines([{name:it.name,pts:ks.slice(-144).map(p=>[p,it.s[p]]),color:'#d98a00'}],{xl:prdL,fmt:v=>Math.round(v).toLocaleString()})+`<span class="label" style="display:block;margin-top:8px">1년 전보다 증가율</span>`+lines([{name:'증가율',pts:yoy.slice(-144),color:'#e8364a'}],{xl:prdL,fmt:v=>v.toFixed(1)+'%',ref:0,h:160}),'시중에 풀린 돈의 양이에요. 통화량이 빨리 늘면 자산 가격이 오르기 쉬워요. 자료: '+esc(K2.m2.table||'한국은행'))); } }
+  // 연봉 대비 집값: 84㎡ 아파트 값 ÷ 1인당 근로소득 (지역 비교용 손품 지표)
+  try{ if(RJ){ const X=await loadExtra(); const rows=[...TOPS(k=>RJ.R[k]),...regionKeys()].map(k=>{ const p=recentAvg(RJ.R[k].p,12), inc=incOf(X,k); return p&&inc&&inc.v?{k,v:p*84/inc.v,price:p*84,inc:inc.v}:null; }).filter(Boolean);
+    const top=rows.filter(r=>isTop(r.k)), gu=rows.filter(r=>!isTop(r.k)&&inS(r.k)).sort((a,b)=>b.v-a.v);
+    if(rows.length) blocks.unshift(card('연봉 대비 집값 (손품 추정)',`<div class="lab-row">${sidoChips()}</div><div class="lab-kpis">${top.slice(0,4).map(r=>`<div><small>${esc(r.k)}</small><b>${r.v.toFixed(1)}년</b><small>${fmtS(r.price)} ÷ ${Math.round(r.inc).toLocaleString()}만</small></div>`).join('')}</div><div class="lab-tbl" style="max-height:520px">${bars(gu.map(x=>({k:x.k,v:x.v,c:x.v>=20?'#e8364a':x.v>=12?'#ff7a45':'#14a46c'})),{fmt:v=>v.toFixed(1)+'년'})}</div>`,
+      '최근 1년 ㎡당 중위 거래가로 계산한 84㎡ 아파트 값을, 그 지역 근로자 1인당 총급여로 나눴어요. 한 사람이 월급을 한 푼도 안 쓰고 모으면 몇 년 걸리는지 보는 거친 비교용 지표예요(가구소득이 아니라 1인 급여 기준).')); } }catch(e){}
   $('labBody').innerHTML=blocks.length?blocks.join(''):card('구입부담·대출·통화량','<div class="empty">주택구입부담지수·가계대출·통화량 자료를 받아 오는 중이에요. 매일 새벽에 새로 받아 와요.</div>');
-  if($('afReg')) $('afReg').onchange=e=>{ LAB.areg=e.target.value; renderLab(); }; if($('lnReg')) $('lnReg').onchange=e=>{ LAB.lreg2=e.target.value; renderLab(); };
+  bindSido(); if($('afReg')) $('afReg').onchange=e=>{ LAB.areg=e.target.value; renderLab(); }; if($('lnReg')) $('lnReg').onchange=e=>{ LAB.lreg2=e.target.value; renderLab(); };
 },
 /* 외국인 주민 */
 async foreign(){
