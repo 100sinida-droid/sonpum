@@ -22,10 +22,10 @@ KEY = os.environ.get("DATA_GO_KR_KEY", "").strip()
 OUT = "hist/poi.json"
 
 
-def get(url, params, tries=4):
+def get(url, params, tries=4, timeout=60):
     for a in range(tries):
         try:
-            r = requests.get(url, params={**params, "serviceKey": KEY}, timeout=60)
+            r = requests.get(url, params={**params, "serviceKey": KEY}, timeout=timeout)
             if r.status_code != 200:
                 raise RuntimeError(f"HTTP {r.status_code}: {r.text[:200]}")
             try:
@@ -34,7 +34,8 @@ def get(url, params, tries=4):
                 raise RuntimeError(f"JSON 아님: {r.text[:200]}")
         except Exception as e:  # noqa: BLE001
             print(f"  재시도 {a + 1}/{tries}: {e}", flush=True)
-            time.sleep(5 * (a + 1))
+            if a + 1 < tries:
+                time.sleep(5 * (a + 1))
     raise RuntimeError("받지 못했습니다")
 
 
@@ -124,13 +125,13 @@ def stores():
     fails = 0
     for cd, reg in sorted(SGG_CD.items()):
         for nm, lc in lcls.items():
-            if fails >= 15:
+            if fails >= 4:
                 break
             prm = {"divId": "signguCd", "key": cd, "numOfRows": 1, "pageNo": 1, "type": "json"}
             if lc:
                 prm["indsLclsCd"] = lc
             try:
-                js = get(f"{SBASE}/storeListInDong", prm, tries=2)
+                js = get(f"{SBASE}/storeListInDong", prm, tries=1, timeout=15)
                 n = int((js.get("body") or {}).get("totalCount") or 0)
             except Exception as e:  # noqa: BLE001
                 fails += 1
