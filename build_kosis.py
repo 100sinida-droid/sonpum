@@ -89,7 +89,7 @@ def fetch_table(org, tbl, start, end, prd="M"):
     """분류 단계 수를 알아낸 뒤, 4만 셀 제한에 걸리면 기간을 반으로 나눠 받습니다."""
     probe = None
     plist = _months(start, end) if prd == "M" else [str(y) for y in range(int(start[:4]), int(end[:4]) + 1)]
-    for m in reversed(plist[-6:]):
+    for m in reversed(plist[-24:][::3] + plist[-6:]):
         for n in range(1, 7):
             res = _call(org, tbl, n, m, m, prd)
             if isinstance(res, list) and res:
