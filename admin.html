@@ -27,6 +27,13 @@ button{font-family:inherit;cursor:pointer;border:none}
 .kpi b{display:block;font-size:26px;letter-spacing:-.8px;margin-top:2px}
 .kpi small{font-size:12px;font-weight:700}
 .up{color:var(--good)} .down{color:var(--bad)}
+.chbar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:4px 0 12px}.chbar i{display:block;height:100%}
+.chgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}.chg{background:var(--panel2,#f4f5f7);border-radius:10px;padding:10px}
+.chh{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:13px}.chh i{width:10px;height:10px;border-radius:3px;display:inline-block}.chh span{margin-left:auto;color:var(--sub);font-size:12px}
+.chr{display:flex;justify-content:space-between;font-size:12.5px;padding:2px 0}.chr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:6px}
+.kwt{width:100%;border-collapse:collapse;font-size:13px}.kwt th{text-align:left;color:var(--sub);font-weight:600;padding:6px;border-bottom:1px solid var(--line)}.kwt td{padding:6px;border-bottom:1px solid var(--line)}.kwt td i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+.chips2{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}.chips2 button{border:1px solid var(--line);background:transparent;color:var(--sub);border-radius:99px;padding:4px 10px;font-size:12px;cursor:pointer}.chips2 button.on{background:var(--mid,#2f6fd6);color:#fff;border-color:transparent}
+.chday{display:flex;gap:4px;align-items:flex-end;height:90px;margin-top:6px}.chday>div{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end}.chday .st{width:100%;display:flex;flex-direction:column-reverse;border-radius:3px 3px 0 0;overflow:hidden;min-height:2px}.chday .st i{display:block;width:100%}.chday span{font-size:10px;color:var(--dim);margin-top:2px}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
 .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}
 h3{font-size:15px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
@@ -123,10 +130,15 @@ function demoData(days){
     keywords:L(['잠실엘스 실거래가','송도 아파트 시세','강남구 아파트 실거래가','랜선 임장','헬리오시티 임장'],3,40), landings:L(['홈','단지: 잠실엘스','지역 페이지','단지 전체 목록'],10,200), pages:L(['/apt/0','/apt/12','/apt/area/서울-강남구','/apt/'],10,150),
     exits:L(['home','detail','map','videos'],10,200), dwell:L(['detail','videos','map','home'],3000,30000), heat:Array.from({length:7*24},(_,i)=>({w:Math.floor(i/24),h:i%24,n:r(0,40)})),
     dailyX:daily.map(x=>({day:x.day,s:Math.round(x.v*1.3),dur:x.v*r(120,300),fresh:Math.round(x.v*0.6)})), cxPosts:L(['0','3','12'],1,8), outs:L(['youtube.com · 영상 보기','map.kakao.com'],3,60),
+    chans:L(['검색|네이버','검색|구글','메신저|카카오톡','SNS|인스타그램','SNS|유튜브','블로그·카페|네이버 블로그','블로그·카페|네이버 카페','커뮤니티|디시인사이드','공유 링크|오늘의 생생정보 공유','AI|ChatGPT','직접|주소 입력·즐겨찾기','검색|다음'],5,300),
+    chKw:[['검색|네이버','잠실엘스 실거래가'],['검색|네이버','송도 아파트 시세'],['검색|다음','헬리오시티 전세가율'],['검색|네이버','랜선 임장'],['검색|빙','강남구 아파트 실거래가']].map(([ch,kw])=>({ch,kw,n:r(2,40),last:now-r(60e3,86400e3)})).sort((a,b)=>b.n-a.n),
+    chPages:[['블로그·카페|네이버 블로그','blog.naver.com/example/223000000'],['블로그·카페|네이버 카페','cafe.naver.com/realestate/12345'],['커뮤니티|디시인사이드','gall.dcinside.com/board/view']].map(([ch,k])=>({ch,k,n:r(1,30)})),
+    chDaily:daily.flatMap(x=>['검색','메신저','SNS','직접'].map(g=>({day:x.day,g,n:r(5,80)}))),
     sessionsList:Array.from({length:8},(_,i)=>({sid:'d'+i,t0:now-i*900e3-300e3,t1:now-i*900e3,region:'서울',city:'Gangnam-gu',device:'모바일',os:'안드로이드',browser:'삼성인터넷',ref:'search.naver.com',kw:'잠실엘스 실거래가',v:r(1,9),d:r(30,900),nick:i%2?'송도러':null,path:[['visit','단지: 잠실엘스'],['page','/apt/0'],['view','detail'],['play',vids[0]||'']]})),
     posts:[{id:3,cat:'임장후기',nick:'송도러',title:'예시 글: 송도 랜선 임장 후기',created:now-3600e3,comments:2,hidden:0}], chats:[{id:9,room:'인천',nick:'청라주민',body:'예시 채팅입니다',created:now-600e3,hidden:0}] };
 }
 
+window.__D=null;
 async function load(){
   if(DEMO){ DATA=demoData(DAYS); return draw(); }
   if(!TOKEN) return loginView();
@@ -138,6 +150,21 @@ async function load(){
 function delta(a,b){ if(!b) return ''; const d=(a-b)/b*100; return `<small class="${d>=0?'up':'down'}">${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(0)}% 어제 대비</small>`; }
 function rankList(rows,label=x=>x,total){ if(!rows||!rows.length) return '<div class="empty">아직 기록이 없어요</div>'; const mx=Math.max(...rows.map(r=>r.n));
   return rows.map((r,i)=>`<div class="rk"><span style="color:var(--dim)">${i+1}</span><span class="t" title="${esc(label(r.k))}">${esc(label(r.k))}<div class="bar"><i style="width:${r.n/mx*100}%"></i></div></span><b>${N(r.n)}</b></div>`).join(''); }
+const CHG_C={'검색':'#2f6fd6','SNS':'#e8364a','메신저':'#f2b705','블로그·카페':'#14a46c','커뮤니티':'#8b5cf6','AI':'#0ea5a4','공유 링크':'#ff7a45','포털 기타':'#6b8bd6','부동산 사이트':'#a16207','캠페인':'#db2777','다른 사이트':'#94a3b8','직접':'#64748b'};
+const chG=c=>String(c||'').split('|')[0]||'기타', chL=c=>{ const [g,l]=String(c||'').split('|'); return l||g||''; };
+function chanBlock(rows){ if(!rows||!rows.length) return '<div class="empty">아직 기록이 없어요 (새 집계는 이번 업데이트 뒤 방문부터 쌓여요)</div>';
+  const G={}; rows.forEach(r=>{ const g=chG(r.k); (G[g]=G[g]||{n:0,l:[]}).n+=r.n; G[g].l.push(r); }); const tot=rows.reduce((a,r)=>a+r.n,0);
+  const gs=Object.entries(G).sort((a,b)=>b[1].n-a[1].n);
+  return `<div class="chbar">${gs.map(([g,v])=>`<i title="${esc(g)} ${N(v.n)}명" style="width:${v.n/tot*100}%;background:${CHG_C[g]||'#999'}"></i>`).join('')}</div>
+  <div class="chgrid">${gs.map(([g,v])=>`<div class="chg"><div class="chh"><i style="background:${CHG_C[g]||'#999'}"></i><b>${esc(g)}</b><span>${N(v.n)}명 · ${Math.round(v.n/tot*100)}%</span></div>${v.l.slice(0,8).map(r=>`<div class="chr"><span>${esc(chL(r.k))}</span><b>${N(r.n)}</b></div>`).join('')}</div>`).join('')}</div>`; }
+function chKwTable(rows){ if(!rows||!rows.length) return '<div class="empty">아직 검색어가 넘어온 방문이 없어요</div>';
+  const chs=[...new Set(rows.map(r=>chL(r.ch)))]; const f=window.__chf&&chs.includes(window.__chf)?window.__chf:'';
+  return `<div class="chips2">${['',...chs].map(c=>`<button class="${c===f?'on':''}" data-chf="${esc(c)}">${c?esc(c):'전체'}</button>`).join('')}</div><div style="max-height:360px;overflow:auto"><table class="kwt"><tr><th>포털·채널</th><th>검색어</th><th>방문자</th><th>최근</th></tr>${rows.filter(r=>!f||chL(r.ch)===f).map(r=>`<tr><td><i style="background:${CHG_C[chG(r.ch)]||'#999'}"></i>${esc(chL(r.ch))}</td><td><b>${esc(r.kw)}</b></td><td>${N(r.n)}</td><td style="color:var(--dim)">${r.last?ago(r.last):''}</td></tr>`).join('')}</table></div>`; }
+function chPageTable(rows){ if(!rows||!rows.length) return '<div class="empty">아직 기록이 없어요</div>';
+  return `<div style="max-height:360px;overflow:auto"><table class="kwt"><tr><th>채널</th><th>들어온 글·페이지</th><th>방문자</th></tr>${rows.map(r=>`<tr><td><i style="background:${CHG_C[chG(r.ch)]||'#999'}"></i>${esc(chL(r.ch))}</td><td><a href="https://${esc(r.k)}" target="_blank" rel="noopener" style="color:var(--mid);word-break:break-all">${esc(r.k)}</a></td><td>${N(r.n)}</td></tr>`).join('')}</table></div>`; }
+function chDailyBlock(rows){ if(!rows||!rows.length) return ''; const D={}; rows.forEach(r=>{ (D[r.day]=D[r.day]||{})[r.g]=r.n; }); const days=Object.keys(D).sort().slice(-14); const mx=Math.max(1,...days.map(d=>Object.values(D[d]).reduce((a,b)=>a+b,0)));
+  return `<div class="chday">${days.map(d=>{ const o=D[d], t=Object.values(o).reduce((a,b)=>a+b,0); return `<div title="${d} · ${Object.entries(o).map(([g,n])=>g+' '+n).join(', ')}"><div class="st" style="height:${t/mx*100}%">${Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([g,n])=>`<i style="flex:${n};background:${CHG_C[g]||'#999'}"></i>`).join('')}</div><span>${d.slice(8)}</span></div>`; }).join('')}</div>`; }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-chf]'); if(!b) return; window.__chf=b.dataset.chf; const el=document.getElementById('chkw'); if(el&&window.__D) el.innerHTML=chKwTable(window.__D.chKw); });
 function ago(t){ const s=(Date.now()-t)/1000; return s<60?'방금':s<3600?Math.floor(s/60)+'분 전':s<86400?Math.floor(s/3600)+'시간 전':Math.floor(s/86400)+'일 전'; }
 
 function lineChart(id,rows,series){
@@ -156,7 +183,7 @@ function lineChart(id,rows,series){
 function dataTable(rows,series){ return `<details><summary>표로 보기</summary><table><tr><th>날짜</th>${series.map(s=>`<th>${s.n}</th>`).join('')}</tr>${rows.map(r=>`<tr><td>${r.day}</td>${series.map(s=>`<td>${N(r[s.k])}</td>`).join('')}</tr>`).join('')}</table></details>`; }
 
 function draw(){
-  const d=DATA; const sum=k=>d.daily.reduce((a,r)=>a+(+r[k]||0),0); const V=d.visitors||{}, SS=d.sessions||{n:0,views:0,bounce:0,dur:0};
+  const d=DATA; window.__D=d; const sum=k=>d.daily.reduce((a,r)=>a+(+r[k]||0),0); const V=d.visitors||{}, SS=d.sessions||{n:0,views:0,bounce:0,dur:0};
   const DX=(d.dailyX||[]).map(x=>({...x,avg:x.s?Math.round(x.dur/x.s):0})); const S3=[{k:'s',n:'방문 횟수',c:'#e8364a'},{k:'fresh',n:'처음 온 사람',c:'#14a46c'}];
   const HM=Math.max(1,...(d.heat||[]).map(x=>x.n)); const hv=(w,h)=>((d.heat||[]).find(x=>+x.w===w&&+x.h===h)||{n:0}).n;
   const S1=[{k:'v',n:'방문자',c:'#e8364a'},{k:'pv',n:'페이지뷰',c:'#6a5ae0'}], S2=[{k:'cx',n:'단지 조회',c:'#14a46c'},{k:'play',n:'영상 재생',c:'#d98a00'},{k:'game',n:'놀이 이용',c:'#ff8a65'}];
@@ -183,6 +210,12 @@ function draw(){
     <div class="card"><h3>방문 추이</h3><div class="legend">${S1.map(s=>`<span><i style="background:${s.c}"></i>${s.n}</span>`).join('')}</div><div class="fig" id="c1"></div>${dataTable(d.daily,S1)}</div>
     <div class="card"><h3>이용 추이</h3><div class="legend">${S2.map(s=>`<span><i style="background:${s.c}"></i>${s.n}</span>`).join('')}</div><div class="fig" id="c2"></div>${dataTable(d.daily,S2)}</div>
   </div>
+  <div class="card" style="margin-bottom:14px"><h3>어디서 들어왔나 (유입 채널)</h3>${chanBlock(d.chans)}${d.chDaily&&d.chDaily.length?'<div style="margin-top:12px;font-size:12.5px;color:var(--sub);font-weight:700">날짜별 유입 채널 (최근 14일)</div>'+chDailyBlock(d.chDaily):''}
+    <p style="color:var(--dim);font-size:11.5px;margin-top:8px">검색(네이버·구글·다음 등), SNS(인스타그램·유튜브·페이스북·X·스레드·밴드), 메신저(카카오톡·라인), 블로그·카페, 커뮤니티, AI(ChatGPT 등), 공유 링크(사이트의 공유 버튼으로 보낸 링크)로 나눠요. 카카오톡·인스타그램 앱 안에서 연 경우는 주소가 안 넘어와도 앱으로 알아봐요.</p></div>
+  <div class="g2">
+    <div class="card"><h3>포털·채널별 검색어</h3><div id="chkw">${chKwTable(d.chKw)}</div><p style="color:var(--dim);font-size:11.5px;margin-top:6px">네이버·다음·빙·줌은 검색어가 넘어와요. 구글은 개인정보 보호 때문에 검색어를 넘기지 않아서, 구글 검색어는 구글 서치콘솔에서 봐야 해요.</p></div>
+    <div class="card"><h3>블로그·카페·SNS·커뮤니티에서 들어온 글</h3>${chPageTable(d.chPages)}<p style="color:var(--dim);font-size:11.5px;margin-top:6px">누가 어느 글에 손품협회 링크를 걸었는지 보여 줘요. 주소를 누르면 그 글로 가요.</p></div>
+  </div>
   <div class="g3">
     <div class="card"><h3>많이 본 단지</h3>${rankList(d.topCx)}</div>
     <div class="card"><h3>많이 재생된 영상</h3>${rankList(d.topVideos,k=>VT[k]||k)}</div>
@@ -191,7 +224,7 @@ function draw(){
   <div class="g3">
     <div class="card"><h3>놀이 이용</h3>${rankList(d.games,k=>VIEWS[k]||k)}</div>
     <div class="card"><h3>단지 검색어</h3>${rankList(d.searches)}</div>
-    <div class="card"><h3>유입 경로</h3>${rankList(d.refs)}</div>
+    <div class="card"><h3>유입 사이트 주소</h3>${rankList(d.refs)}</div>
   </div>
   <div class="g3">
     <div class="card"><h3>기기</h3>${rankList(d.devices)}</div>
@@ -218,7 +251,7 @@ function draw(){
     <div class="card"><h3>마지막으로 본 화면 (나간 곳)</h3>${rankList(d.exits,pageName)}</div>
     <div class="card"><h3>밖으로 나간 링크</h3>${rankList(d.outs)}<div style="height:10px"></div><h3>글이 달린 단지</h3>${rankList(d.cxPosts,k=>CXN[+k]||k)}</div>
   </div>
-  <div class="card" style="margin-bottom:14px"><h3>최근 방문 기록 (방문자별 이동 경로)</h3><div class="sess">${(d.sessionsList||[]).map(x=>`<div><b>${esc(x.nick||'손님')}</b> <span class="meta">· ${ago(x.t1)} · ${esc([x.region,x.city].filter(Boolean).join(' '))} · ${esc(x.device||'')} ${esc(x.os||'')} ${esc(x.browser||'')} · ${esc(x.ref||'')}${x.kw?` "<b style="color:var(--mid)">${esc(x.kw)}</b>"`:''} · ${N(x.v)}화면 · ${sec(x.d)}</span>
+  <div class="card" style="margin-bottom:14px"><h3>최근 방문 기록 (방문자별 이동 경로)</h3><div class="sess">${(d.sessionsList||[]).map(x=>`<div><b>${esc(x.nick||'손님')}</b> <span class="meta">· ${ago(x.t1)} · ${esc([x.region,x.city].filter(Boolean).join(' '))} · ${esc(x.device||'')} ${esc(x.os||'')} ${esc(x.browser||'')} · ${x.ch?`<b style="color:${CHG_C[chG(x.ch)]||'inherit'}">${esc(chL(x.ch))}</b>`:esc(x.ref||'')}${x.kw?` "<b style="color:var(--mid)">${esc(x.kw)}</b>"`:''} · ${N(x.v)}화면 · ${sec(x.d)}</span>
       <div class="p">${(x.path||[]).map(([t,k])=>`<span title="${esc(TYPES[t]||t)}">${t==='play'?'▶ '+esc((VT[k]||k).slice(0,24)):t==='cx'?'🏢 '+esc(k):t==='search'?'🔎 '+esc(k):t==='visit'?'🚪 '+esc(k):t==='out'?'↗ '+esc(k):esc(pageName(k))}</span>`).join('›')}</div></div>`).join('')||'<div class="empty">기록 없음</div>'}</div></div>
   <div class="g3">
     <div class="card"><h3>최근 활동</h3><div class="feed">${d.recent.map(r=>`<div><small>${ago(r.ts)}</small><span>${TYPES[r.type]||r.type}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.type==='play'?(VT[r.target]||r.target):r.type==='view'||r.type==='game'||r.type==='page'?pageName(r.target):r.target)}</span></div>`).join('')||'<div class="empty">기록 없음</div>'}</div></div>
