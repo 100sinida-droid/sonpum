@@ -63,8 +63,8 @@ def find_table(words, org, must, prefer=()):
     return uniq
 
 
-def _call(org, tbl, nlev, a, b):
-    params = {"method": "getList", "orgId": org, "tblId": tbl, "itmId": "ALL", "prdSe": "M",
+def _call(org, tbl, nlev, a, b, prd="M"):
+    params = {"method": "getList", "orgId": org, "tblId": tbl, "itmId": "ALL", "prdSe": prd,
               "startPrdDe": a, "endPrdDe": b}
     for k in range(1, nlev + 1):
         params[f"objL{k}"] = "ALL"
@@ -81,12 +81,13 @@ def _months(a, b):
     return out
 
 
-def fetch_table(org, tbl, start, end):
+def fetch_table(org, tbl, start, end, prd="M"):
     """분류 단계 수를 알아낸 뒤, 4만 셀 제한에 걸리면 기간을 반으로 나눠 받습니다."""
     probe = None
-    for m in reversed(_months(start, end)[-6:]):
+    plist = _months(start, end) if prd == "M" else [str(y) for y in range(int(start[:4]), int(end[:4]) + 1)]
+    for m in reversed(plist[-6:]):
         for n in range(1, 7):
-            res = _call(org, tbl, n, m, m)
+            res = _call(org, tbl, n, m, m, prd)
             if isinstance(res, list) and res:
                 probe = n
                 break
@@ -102,7 +103,7 @@ def fetch_table(org, tbl, start, end):
     rows = []
 
     def grab(ms):
-        res = _call(org, tbl, probe, ms[0], ms[-1])
+        res = _call(org, tbl, probe, ms[0], ms[-1], prd)
         if isinstance(res, list):
             rows.extend(res)
         elif str(res.get("err")) == "31" and len(ms) > 1:
@@ -113,9 +114,8 @@ def fetch_table(org, tbl, start, end):
             print(f"  {tbl} {ms[0]}~{ms[-1]}: {res}", flush=True)
         time.sleep(0.3)
 
-    ms = _months(start, end)
-    for k in range(0, len(ms), 12):
-        grab(ms[k:k + 12])
+    for k in range(0, len(plist), 12):
+        grab(plist[k:k + 12])
     return rows
 
 
@@ -219,26 +219,109 @@ def build_migration(start, end):
     return {"table": "시군구별 이동자수", "id": tbl, "R": {reg: dict(sorted(ms.items())) for reg, ms in data.items()}}
 
 
+def build_population(end):
+    y, m = int(end[:4]), int(end[4:])
+    start = f"{y - 2}{m:02d}"
+    rows = fetch_table("101", "DT_1B040A3", start, end)
+    print(f"  주민등록인구: {len(rows)}행", flush=True)
+    print("  분류 예시:", [(r.get("C1_NM"), r.get("C2_NM"), r.get("ITM_NM")) for r in rows[:12]], flush=True)
+    data = defaultdict(dict)
+    for r, reg in zip(rows, regions_in_order(rows, 3)):
+        if not reg:
+            continue
+        itm = r.get("ITM_NM", "").replace(" ", "")
+        if not (itm.startswith("총인구") or itm == "총인구수"):
+            continue
+        nms = [r.get(f"C{i}_NM", "") for i in range(1, 4)]
+        if any(n in ("남자", "여자") for n in nms):
+            continue
+        try:
+            data[reg][r["PRD_DE"]] = int(float(str(r.get("DT", "")).replace(",", "")))
+        except ValueError:
+            pass
+    return {reg: dict(sorted(v.items())) for reg, v in data.items()} or None
+
+
+def build_income():
+    ts = find_table(["시군구별 근로소득 연말정산", "근로소득 연말정산 신고현황 시군구", "주소지별 근로소득"], "133",
+                    ["근로소득"], prefer=("시군구", "주소지"))
+    for t in ts[:3]:
+        rows = fetch_table("133", t["TBL_ID"], "2015", dt.date.today().strftime("%Y"), prd="Y")
+        if not rows:
+            continue
+        print(f"  소득 사용: {t['TBL_ID']} {t['TBL_NM']} {len(rows)}행", flush=True)
+        print("  분류 예시:", [(r.get("C1_NM"), r.get("C2_NM"), r.get("ITM_NM"), r.get("UNIT_NM")) for r in rows[:15]], flush=True)
+        data = defaultdict(lambda: defaultdict(dict))
+        for r, reg in zip(rows, regions_in_order(rows, 3)):
+            if not reg:
+                continue
+            itm = r.get("ITM_NM", "")
+            try:
+                v = float(str(r.get("DT", "")).replace(",", ""))
+            except ValueError:
+                continue
+            data[reg][itm][r["PRD_DE"]] = v
+        if data:
+            return {"table": t["TBL_NM"], "unit": rows[0].get("UNIT_NM", ""),
+                    "R": {reg: {k: dict(sorted(v.items())) for k, v in d.items()} for reg, d in data.items()}}
+    return None
+
+
+def merge(old, new):
+    """예전 자료에 새로 받은 최근 자료를 덮어 합칩니다."""
+    if not old:
+        return new
+    if not new:
+        return old
+    out = json.loads(json.dumps(old))
+    for reg, d in new.get("R", {}).items():
+        o = out.setdefault("R", {}).setdefault(reg, {})
+        for k, v in d.items():
+            if isinstance(v, dict) and isinstance(o.get(k), dict):
+                o[k].update(v)
+            else:
+                o[k] = v
+    for k in new:
+        if k != "R":
+            out[k] = new[k]
+    return out
+
+
 def main():
     if not KEY:
         print("KOSIS_KEY 가 없어 미분양·인구이동 데이터를 건너뜁니다.")
         return
     end = dt.date.today().strftime("%Y%m")
-    print("미분양 통계표 찾는 중…", flush=True)
-    unsold = build_unsold("201501", end)
-    print("인구이동 통계표 찾는 중…", flush=True)
-    migr = build_migration("201501", end)
     old = {}
     if os.path.exists(OUT):
         old = json.load(open(OUT, encoding="utf-8"))
-    out = {"updated": dt.date.today().isoformat(), "source": "KOSIS 국가통계포털 (국토교통부 미분양주택현황, 국가데이터처 국내인구이동통계)",
-           "unsold": unsold or old.get("unsold"), "migr": migr or old.get("migr")}
+    recent = f"{dt.date.today().year - 2}01"
+    print("미분양 받는 중…", flush=True)
+    unsold = build_unsold(recent if (old.get("unsold") or {}).get("R", {}).get("서울 종로구") else "201501", end)
+    print("인구이동 받는 중…", flush=True)
+    migr = build_migration(recent if old.get("migr") else "201501", end)
+    print("인구수 받는 중…", flush=True)
+    try:
+        pop = build_population(end)
+    except Exception as e:  # noqa: BLE001
+        print("  인구수 실패:", e, flush=True)
+        pop = None
+    inc = old.get("inc")
+    if not inc or dt.date.today().weekday() == 6:
+        print("소득 통계표 찾는 중…", flush=True)
+        try:
+            inc = build_income() or inc
+        except Exception as e:  # noqa: BLE001
+            print("  소득 실패:", e, flush=True)
+    out = {"updated": dt.date.today().isoformat(),
+           "source": "KOSIS 국가통계포털 (국토교통부 미분양주택현황, 국가데이터처 국내인구이동통계·주민등록인구, 국세청 근로소득)",
+           "unsold": merge(old.get("unsold"), unsold), "migr": merge(old.get("migr"), migr),
+           "pop": pop or old.get("pop"), "inc": inc}
     os.makedirs("hist", exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"미분양 지역 {len((unsold or {}).get('R', {}))}곳, 인구이동 지역 {len((migr or {}).get('R', {}))}곳 → {OUT}")
-    if not unsold and not migr:
-        sys.exit(1)
+    print(f"미분양 {len((out['unsold'] or {}).get('R', {}))}곳, 인구이동 {len((out['migr'] or {}).get('R', {}))}곳, "
+          f"인구 {len(out['pop'] or {})}곳, 소득 {len((out['inc'] or {}).get('R', {}))}곳 → {OUT}")
 
 
 if __name__ == "__main__":

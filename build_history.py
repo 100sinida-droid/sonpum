@@ -223,6 +223,8 @@ def main():
     cx_ppa = defaultdict(list)                                        # id -> (ym, ㎡당) 최근
     cx_jeon = defaultdict(lambda: defaultdict(list))                  # id -> ym -> 대표면적 전세 보증금
     reg_jr = defaultdict(lambda: defaultdict(list))                   # region -> q -> 단지 전세가율
+    reg_jcx = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))  # region -> 단지 -> ym -> ㎡당 전세
+    cx_area = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))  # id -> 면적 -> ym -> 가격
 
     def add_region(keys, fn):
         for k in keys:
@@ -264,6 +266,7 @@ def main():
                 if i is not None:
                     if abs(a - cx_band[i]) <= 1.5:
                         cx_sale[i][ym].append(p)
+                    cx_area[i][int(round(a))][ym].append(p)
                     cx_ppa[i].append((ym, ppa))
             print(f"매매 {short} {y}: {ok:,}건", flush=True)
             if y < today.year and ok < 1000:
@@ -289,6 +292,10 @@ def main():
                 if not a or not d or len(ym) != 6:
                     continue
                 ck = (r["시군구"], r["단지명"].replace("|", " ").replace("`", "'"))
+                reg = region_of(r["시군구"])
+                if reg:
+                    for k in (reg, short, "수도권"):
+                        reg_jcx[k][ck][ym].append(d / a)
                 i = cx_key.get(ck)
                 if i is not None and abs(a - cx_band[i]) <= 1.5:
                     cx_jeon[i][ym].append(d)
@@ -318,6 +325,12 @@ def main():
         j = series(cx_jeon.get(i, {}))
         if s or j:
             by_region[cx_region[i]][i] = {"s": s, "j": j}
+            areas = {}
+            for ar, dd in sorted(cx_area.get(i, {}).items(), key=lambda x: -sum(len(v) for v in x[1].values())):
+                if sum(len(v) for v in dd.values()) >= 10 and len(areas) < 6:
+                    areas[str(ar)] = series(dd)
+            if len(areas) > 1:
+                by_region[cx_region[i]][i]["a"] = areas
         peak = max(s, key=lambda x: x[1]) if s else None
         recent = [p for m, v in sorted(cx_sale.get(i, {}).items())[-6:] for p in v] if s else []
         last_m = s[-1][0] if s else ""
@@ -386,8 +399,23 @@ def main():
             "sizen": [[reg_sizen[k][b].get(q, 0) for q in quarters] for b in range(3)],
             "jr": {q: round(med(v) * 1000) for q, v in sorted(reg_jr.get(k, {}).items()) if len(v) >= 3},
             "season": season,
+            "ji": chain_index(reg_jcx[k]) if k in reg_jcx else [],
         }
         print(f"지역 {k}: {sum(n):,}건", flush=True)
+
+    # ── 선도지수: 지역마다 최근 1년 ㎡당 가격이 가장 높은 단지 50곳만으로 만든 지수 ──
+    cut12 = months[-12]
+    for k in ("수도권", "서울", "경기", "인천"):
+        if k not in reg_cx or k not in R:
+            continue
+        cand = []
+        for ck, d in reg_cx[k].items():
+            rec = [v for m, vs in d.items() if m >= cut12 for v in vs]
+            if len(rec) >= 5:
+                cand.append((med(rec), ck))
+        top = [ck for _, ck in sorted(cand, reverse=True)[:50]]
+        R[k]["li"] = chain_index({ck: reg_cx[k][ck] for ck in top})
+        R[k]["lead"] = [f"{ck[0].split()[-1]} {ck[1]}" for ck in top[:10]]
 
     meta = {"updated": today.isoformat(), "months": months, "quarters": quarters, "R": R}
     with open(f"{OUT}/regions.json", "w", encoding="utf-8") as f:
