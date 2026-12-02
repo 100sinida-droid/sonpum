@@ -426,6 +426,27 @@ textarea.memo{width:100%;background:var(--panel2);border:1px solid var(--line);c
 .modal.inq label.agree{font-weight:500;color:var(--sub);display:flex;gap:8px;align-items:flex-start;margin-bottom:10px}.modal.inq label.agree input{width:auto;margin:2px 0 0}
 .inq-msg{font-size:13.5px;margin-bottom:10px;min-height:1px}.inq-msg.bad{color:var(--accent)}.inq-msg.ok{color:var(--good)}
 .btn.ghost2{background:var(--panel2);color:var(--text)}
+.nav .nnew{background:#fff1e0;color:#d97706}
+.td-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(90deg,#fff4e5,#ffeef2);border:1.5px solid #ffd2b0;border-radius:18px;padding:16px 20px;margin-bottom:18px;cursor:pointer}
+.td-banner b{display:block;font-size:17px}.td-banner small{color:var(--sub);font-size:13px}.td-banner span{font-weight:800;color:var(--accent);white-space:nowrap}
+.td-hero{border-radius:22px;padding:26px 26px 22px;margin-bottom:16px;color:#fff;background:linear-gradient(135deg,#ff6a3d 0%,#e8364a 55%,#b4235a 100%);position:relative;overflow:hidden}
+.td-hero .td-date{display:inline-block;background:#ffffff26;border-radius:99px;padding:5px 12px;font-weight:800;font-size:13px}
+.td-hero h2{font-size:30px;letter-spacing:-1px;margin-top:10px}.td-hero p{opacity:.92;margin-top:4px}
+.td-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.td-share{background:#fee500;color:#191919;font-weight:900;font-size:17px;border-radius:14px;padding:14px 20px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.td-link{background:#ffffff26;color:#fff;font-weight:700;border-radius:14px;padding:14px 16px;border:1px solid #ffffff55}
+.td-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.td-card{margin:0}.td-h{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16.5px;margin-bottom:10px}.td-h span{font-size:20px}.td-h small{font-weight:500;color:var(--sub);font-size:12.5px;margin-left:4px}
+.td-row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.td-row[data-cx]{cursor:pointer}.td-row[data-cx]:hover .a b{color:var(--accent)}
+.td-row .a small{display:block;color:var(--sub);font-size:12px}.td-row .b{font-weight:800;text-align:right;white-space:nowrap}.td-row .b small{display:block;font-weight:500;color:var(--sub);font-size:12px}.td-row .b i{font-style:normal;font-size:12px;margin-left:4px}
+.up{color:#e8364a}.down{color:#2f6fd6}
+.td-kpis{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.td-kpis>div{flex:1;min-width:80px;background:var(--panel2);border-radius:12px;padding:10px 12px}.td-kpis small{display:block;color:var(--sub);font-size:12px}.td-kpis b{font-size:19px}.td-kpis b i{font-style:normal;font-size:12px;margin-left:2px;color:var(--sub)}
+.td-sub{font-size:12.5px;font-weight:800;color:var(--sub);margin:10px 0 2px}
+.td-note{font-size:12px;color:var(--dim);margin-top:8px}
+.td-cx{cursor:pointer}.td-cx>b{font-size:18px;display:block}.td-cx>small{color:var(--sub);display:block;margin-bottom:10px}.td-go{color:var(--accent);font-weight:800;font-size:14px}
+.td-prev{margin-top:14px}.td-prev pre{white-space:pre-wrap;font-family:inherit;font-size:13.5px;background:#fef9c3;border-radius:12px;padding:14px;line-height:1.6;color:#1b1d22}
+.td-foot{color:var(--dim);font-size:12.5px;text-align:center;margin:14px 0 6px}
+@media(max-width:900px){.td-grid{grid-template-columns:1fr}.td-hero{padding:20px 16px}.td-hero h2{font-size:24px}.td-share{flex:1}.td-banner{padding:14px}}
 </style>
 </head>
 <body>
@@ -462,6 +483,7 @@ textarea.memo{width:100%;background:var(--panel2);border:1px solid var(--line);c
           <div class="fnum zero"><b>0<small>원</small></b><span>이용료 · 가입 없음</span></div>
         </div>
       </div>
+      <div class="td-banner" data-go="today"><div><b>📢 오늘의 부동산 생생정보</b><small>주간 시세 · 신고가 단지 · 청약 · 입주 · 미분양 · 금리를 매일 새로 정리했어요</small></div><span>보러 가기 ›</span></div>
       <div class="card fsec" id="fCatalog">
         <div class="fsec-h"><div><h3>부동산 정보 <em><span class="fcnt">47</span>가지</em>, 한곳에서 보세요</h3><p>카드를 누르면 바로 그 화면으로 가요. 매일·매주 공공데이터로 자동 갱신돼요.</p></div></div>
         <div class="fcats" id="fCats"></div>
@@ -552,6 +574,7 @@ textarea.memo{width:100%;background:var(--panel2);border:1px solid var(--line);c
     <section class="view" id="v-test"><div id="ptest"></div></section>
     <section class="view" id="v-charts"><div id="charts"></div></section>
     <section class="view" id="v-lab"><div id="lab"></div></section>
+    <section class="view" id="v-today"><div id="today"></div></section>
     <section class="view" id="v-about"><div class="card doc" id="about"></div></section>
 
     <section class="view" id="v-rank">
@@ -681,6 +704,7 @@ const BADGES=[
  {k:'writer',ic:'📝',n:'라운지 작가',d:'라운지에 첫 글 쓰기'}];
 const NAV=[
  {k:'home',t:'홈',i:'<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/>'},
+ {k:'today',t:'오늘의 생생정보',i:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h8"/>'},
  {k:'map',t:'임장 지도',i:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>'},
  {k:'list',t:'단지 찾기',i:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'},
  {k:'lab',t:'분석실',i:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'},
@@ -691,7 +715,7 @@ const NAV=[
  {k:'rank',t:'명예의 전당',i:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3"/>'},
  {k:'dex',t:'단지 도감',i:'<rect x="3" y="4" width="7" height="9" rx="1.5"/><rect x="14" y="4" width="7" height="9" rx="1.5"/><rect x="8.5" y="11" width="7" height="9" rx="1.5"/>'},
  {k:'me',t:'내 임장 일지',i:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>'}];
-const TITLES={lab:'손품 분석실',home:'홈',map:'임장 지도',list:'단지 찾기',detail:'단지 임장',videos:'영상 피드',cup:'살고 싶은 단지 월드컵',rank:'명예의 전당',me:'내 임장 일지',play:'부동산 놀이터',hilo:'어디가 더 비쌀까?',budget:'내 돈으로 어디 살까',salary:'월급으로 몇 년?',test:'나의 집 성향 테스트',charts:'시세 랭킹',about:'손품협회 안내',lounge:'라운지',dex:'단지 도감'};
+const TITLES={today:'오늘의 생생정보',lab:'손품 분석실',home:'홈',map:'임장 지도',list:'단지 찾기',detail:'단지 임장',videos:'영상 피드',cup:'살고 싶은 단지 월드컵',rank:'명예의 전당',me:'내 임장 일지',play:'부동산 놀이터',hilo:'어디가 더 비쌀까?',budget:'내 돈으로 어디 살까',salary:'월급으로 몇 년?',test:'나의 집 성향 테스트',charts:'시세 랭킹',about:'손품협회 안내',lounge:'라운지',dex:'단지 도감'};
 const PLAYK=['cup','hilo','budget','salary','test'];
 
 /* ===== 저장 ===== */
@@ -744,8 +768,8 @@ function course(){
 
 /* ===== 네비 ===== */
 const svg=i=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${i}</svg>`;
-$('sideNav').innerHTML=NAV.map(n=>`<button data-go="${n.k}">${svg(n.i)}${n.t}${n.k==='lab'?'<span class="nfree">무료</span>':''}</button>`).join('');
-$('bottomNav').innerHTML=NAV.filter(n=>!['rank','videos','charts','list','dex'].includes(n.k)).map(n=>`<button data-go="${n.k}">${svg(n.i)}${n.t.replace('내 임장 ','').replace('단지 ','').replace('임장 ','')}</button>`).join('');
+$('sideNav').innerHTML=NAV.map(n=>`<button data-go="${n.k}">${svg(n.i)}${n.t}${n.k==='lab'?'<span class="nfree">무료</span>':n.k==='today'?'<span class="nfree nnew">매일</span>':''}</button>`).join('');
+$('bottomNav').innerHTML=NAV.filter(n=>!['rank','videos','charts','list','dex'].includes(n.k)).map(n=>`<button data-go="${n.k}">${svg(n.i)}${n.t.replace('오늘의 ','').replace('내 임장 ','').replace('단지 ','').replace('임장 ','')}</button>`).join('');
 let cur='home', curCx=null;
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-go]'); if(b){ if(b.dataset.doc) docSel=b.dataset.doc; go(b.dataset.go); return; }
   const c=e.target.closest('[data-cx]'); if(c){ openCx(+c.dataset.cx); return; }
@@ -783,6 +807,7 @@ function render(){
   if(cur==='test') renderTest();
   if(cur==='charts') renderCharts();
   if(cur==='lab'&&window.renderLab) renderLab();
+  if(cur==='today'){ if(window.renderToday) renderToday(); else $('today').innerHTML='<div class="card"><div class="empty" style="padding:40px">오늘의 정보를 불러오는 중…</div></div>'; }
   if(cur==='about') renderAbout();
   if(cur==='lounge') renderLounge();
   if(cur==='dex') renderDex();
@@ -1446,7 +1471,7 @@ if($('mSearch')) $('mSearch').onsubmit=e=>{ e.preventDefault(); const v=$('mQ').
 { const P=new URLSearchParams(location.search), q=P.get('cx'), v=P.get('v'), sq=P.get('q'), rg=P.get('r');
   if($('heroN')) $('heroN').textContent=CX.length.toLocaleString();
   if(rg&&(SIDOS.includes(rg)||rg==='수도권'||rg==='지방')) region=rg;
-  if(q!=null&&CX[+q]) openCx(+q); else if(sq){ $('q').value=sq; go('list'); renderList(); } else if(rg){ go('list'); renderList(); } else if(v&&TITLES[v]&&v!=='detail') go(v); else go('home'); }
+  if(q!=null&&CX[+q]) openCx(+q); else if(sq){ $('q').value=sq; go('list'); renderList(); } else if(rg){ go('list'); renderList(); } else if(v&&TITLES[v]&&v!=='detail') go(v); else if(window.__VIEW&&TITLES[window.__VIEW]) go(window.__VIEW); else go('home'); }
 refreshStats().then(()=>{ if(S.nick) sendVisit(); if(cur==='home') renderPoll(); });
 setInterval(refreshStats,30000);
 if(!S.nick){ $('nickBg').classList.add('on'); setTimeout(()=>$('nickIn').focus(),50); }
