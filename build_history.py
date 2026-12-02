@@ -62,17 +62,22 @@ def fetch_csv(sess, code, name, frm, to, kind):
         with gzip.open(cf, "rt", encoding="utf-8") as f:
             return f.read()
     cnt = lambda t: t.count('\n"')
-    best = _download(sess, code, name, frm, to, kind)
-    seen = [cnt(best)]
-    for _ in range(4):
+    texts = {}
+    seen = []
+    best = None
+    for _ in range(5):
         t = _download(sess, code, name, frm, to, kind)
-        seen.append(cnt(t))
-        if cnt(t) > cnt(best):
+        c = cnt(t)
+        seen.append(c)
+        texts.setdefault(c, t)
+        if seen.count(c) >= 2:  # 같은 건수가 두 번 나오면 그걸 믿습니다
             best = t
-        if seen.count(cnt(best)) >= 2:
             break
-    else:
+    if best is None:
+        best = texts[max(texts)]
         print(f"  {name} {frm}~{to} 건수가 매번 달라요 {seen} → 가장 많은 {cnt(best)}건 사용", flush=True)
+    elif len(set(seen)) > 1:
+        print(f"  {name} {frm}~{to} 건수 확인 {seen} → {cnt(best)}건 사용", flush=True)
     if old:
         os.makedirs(CACHE, exist_ok=True)
         with gzip.open(cf, "wt", encoding="utf-8") as f:
