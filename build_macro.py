@@ -22,7 +22,17 @@ SERIES = [
     ("KORCPIALLMINMEI", "소비자물가 상승률", "% (전년 같은 달 대비)", "yoy", "소비자물가지수의 1년 전 대비 변화"),
     ("QKRN628BIS", "한국 주택가격지수 (BIS)", "2010=100", "q", "국제결제은행이 모은 한국 전국 주택가격지수(분기, 명목)"),
     ("QKRR628BIS", "한국 실질 주택가격지수 (BIS)", "2010=100", "q", "물가 상승을 뺀 주택가격지수(분기)"),
+    ("SPASTT01KRM661N", "한국 주가지수 (OECD)", "2015=100", "avg", "한국 주식시장 주가지수(OECD 집계). 자산시장 분위기를 볼 때 함께 보세요"),
+    ("LRHUTTTTKRM156S", "한국 실업률", "%", "avg", "계절조정 실업률"),
+    # 글로벌
+    ("DGS10", "미국 국채 10년 금리", "%", "avg", "세계 장기금리의 기준. 한국 시장금리도 많이 따라가요"),
+    ("CPIAUCSL", "미국 소비자물가 상승률", "% (전년 같은 달 대비)", "yoy", "미국 물가가 잡혀야 금리 인하가 가능해요"),
+    ("SP500", "미국 S&P 500 지수", "포인트", "avg", "미국 대표 주가지수 월평균"),
+    ("DTWEXBGS", "달러 인덱스 (광의)", "2006=100", "avg", "달러 강세면 원/달러 환율이 오르는 경우가 많아요"),
+    ("DCOILWTICO", "국제 유가 (WTI)", "달러/배럴", "avg", "유가는 물가와 금리에 영향을 줘요"),
+    ("CSUSHPINSA", "미국 주택가격지수 (케이스-실러)", "2000.1=100", "avg", "미국 전국 주택가격 흐름"),
 ]
+GLOBAL = {"DGS10", "CPIAUCSL", "SP500", "DTWEXBGS", "DCOILWTICO", "CSUSHPINSA", "FEDFUNDS"}
 START = "2010-01-01"
 
 
@@ -64,7 +74,7 @@ def main():
     for sid, name, unit, how, note in SERIES:
         try:
             pts = monthly(fetch(sid), how)
-            series.append({"id": sid, "name": name, "unit": unit, "note": note, "pts": pts})
+            series.append({"id": sid, "name": name, "unit": unit, "note": note, "pts": pts, "g": "global" if sid in GLOBAL else "kr"})
             print(f"{name}: {len(pts)}개월, 최근 {pts[-1]}", flush=True)
         except Exception as e:  # noqa: BLE001
             print(f"{name}({sid}) 건너뜀: {e}", flush=True)
