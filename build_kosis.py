@@ -119,6 +119,39 @@ def fetch_table(org, tbl, start, end):
     return rows
 
 
+OTHER_SIDO = {"부산", "대구", "광주", "대전", "울산", "세종", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주",
+              "부산광역시", "대구광역시", "광주광역시", "대전광역시", "울산광역시", "세종특별자치시", "강원도", "강원특별자치도",
+              "충청북도", "충청남도", "전라북도", "전북특별자치도", "전라남도", "경상북도", "경상남도", "제주특별자치도",
+              "전국", "수도권", "지방", "비수도권", "5대광역시", "기타지방", "광역시", "도지역"}
+
+
+def regions_in_order(rows, ncls):
+    """한 분류 안에 시·도와 그 아래 시·군·구가 차례로 나오는 표를 위해,
+    행 순서를 따라 '현재 시·도'와 '현재 시'를 기억하며 지역 이름을 붙입니다."""
+    cur, city = {}, {}
+    out = []
+    for r in rows:
+        nms = [r.get(f"C{i}_NM", "").strip() for i in range(1, ncls + 1)]
+        prd = r.get("PRD_DE")
+        reg = None
+        sd = next((SIDO[n] for n in nms if n in SIDO), None)
+        if sd:
+            cur[prd], city[prd] = sd, None
+            reg = sd
+        elif any(n in OTHER_SIDO for n in nms):
+            cur[prd], city[prd] = None, None
+        else:
+            gu = next((n for n in nms if re.search(r"[시군구]$", n) and n not in ("계", "합계")), None)
+            if gu and cur.get(prd):
+                if gu.endswith("구") and city.get(prd):
+                    reg = f"{cur[prd]} {city[prd]} {gu}"
+                else:
+                    reg = f"{cur[prd]} {gu}"
+                    city[prd] = gu if gu.endswith("시") else None
+        out.append(reg)
+    return out
+
+
 def region_name(names):
     """분류 이름들(C1_NM, C2_NM…)에서 '서울 강남구' 같은 지역 이름을 만듭니다."""
     names = [n.strip() for n in names if n and n.strip()]
@@ -129,47 +162,37 @@ def region_name(names):
     return sido + (" " + " ".join(gu[:2]) if gu else "")
 
 
-def parse_unsold(rows, key, data):
-    for r in rows:
-        nms = [r.get(f"C{i}_NM", "") for i in range(1, 5)]
-        if any(n and ("공공" in n or "민간" in n) for n in nms):
-            continue  # 부문별 세부 행은 빼고 합계만
-        if any(n and re.search(r"(초과|이하|미만|이상|㎡)", n) for n in nms):
-            continue  # 규모별 세부 행 제외
-        reg = region_name(nms)
+def build_unsold(start, end):
+    rows = fetch_table("116", "DT_MLTM_2082", start, end)
+    print(f"  시·군·구별 미분양현황: {len(rows)}행", flush=True)
+    print("  분류 예시:", [(r.get("C1_NM"), r.get("C2_NM"), r.get("ITM_NM")) for r in rows[:40]], flush=True)
+    if not rows:
+        return None
+    regs = regions_in_order(rows, 3)
+    data = defaultdict(lambda: {"all": {}})
+    for r, reg in zip(rows, regs):
         if not reg:
             continue
+        nms = [r.get(f"C{i}_NM", "") for i in range(1, 4)]
+        if any(n and ("공공" in n or "민간" in n) for n in nms):
+            continue
         try:
-            v = float(str(r.get("DT", "")).replace(",", ""))
+            v = int(float(str(r.get("DT", "")).replace(",", "")))
         except ValueError:
             continue
-        d = data[reg][key]
-        d[r["PRD_DE"]] = max(d.get(r["PRD_DE"], 0), int(v))
-
-
-def build_unsold(start, end):
-    data = defaultdict(lambda: {"all": {}, "after": {}})
-    used = []
-    for tbl, nm, key in [("DT_MLTM_2082", "시·군·구별 미분양현황", "all"), ("DT_MLTM_5328", "공사완료후 미분양현황", "after")]:
-        rows = fetch_table("116", tbl, start, end)
-        print(f"  {nm}: {len(rows)}행" + (f" · 예시 {rows[0]}" if rows else ""), flush=True)
-        if rows:
-            parse_unsold(rows, key, data)
-            used.append(nm)
-    if not data:
-        return None
-    return {"table": " · ".join(used), "R": {r: {k: dict(sorted(v.items())) for k, v in d.items()} for r, d in data.items()}}
+        d = data[reg]["all"]
+        d[r["PRD_DE"]] = max(d.get(r["PRD_DE"], 0), v)
+    return {"table": "시·군·구별 미분양현황(국토교통부)", "R": {r: {k: dict(sorted(v.items())) for k, v in d.items()} for r, d in data.items()}}
 
 
 def build_migration(start, end):
     tbl = "DT_1B26001_A01"
     rows = fetch_table("101", tbl, start, end)
     print(f"  시군구별 이동자수: {len(rows)}행" + (f" · 예시 {rows[0]}" if rows else ""), flush=True)
+    print("  분류 예시:", [(r.get("C1_NM"), r.get("C2_NM"), r.get("ITM_NM")) for r in rows[:30]], flush=True)
     data = defaultdict(lambda: defaultdict(dict))
     items = set()
-    for r in rows:
-        nms = [r.get(f"C{i}_NM", "") for i in range(1, 4)]
-        reg = region_name(nms)
+    for r, reg in zip(rows, regions_in_order(rows, 3)):
         if not reg:
             continue
         itm = r.get("ITM_NM", "")
