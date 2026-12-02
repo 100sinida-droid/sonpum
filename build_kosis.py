@@ -135,13 +135,15 @@ def regions_in_order(rows, ncls):
         prd = r.get("PRD_DE")
         reg = None
         sd = next((SIDO[n] for n in nms if n in SIDO), None)
-        if sd:
+        gu = next((n for n in nms if n not in SIDO and re.search(r"[시군구]$", n) and n not in ("계", "합계")), None)
+        if sd and not gu:
             cur[prd], city[prd] = sd, None
             reg = sd
-        elif any(n in OTHER_SIDO for n in nms):
+        elif not sd and any(n in OTHER_SIDO for n in nms):
             cur[prd], city[prd] = None, None
         else:
-            gu = next((n for n in nms if re.search(r"[시군구]$", n) and n not in ("계", "합계")), None)
+            if sd and cur.get(prd) != sd:
+                cur[prd], city[prd] = sd, None
             if gu and cur.get(prd):
                 if gu.endswith("구") and city.get(prd):
                     reg = f"{cur[prd]} {city[prd]} {gu}"
