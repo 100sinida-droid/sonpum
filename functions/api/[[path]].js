@@ -1,6 +1,9 @@
 // 손품협회 서버 기능 (Cloudflare Pages Functions + D1)
 // 필요 설정: Pages 프로젝트 → 설정 → 바인딩 → D1 데이터베이스, 변수 이름 DB
 // 관리자 페이지: 환경 변수(Secret) ADMIN_PASSWORD 를 넣으면 /admin 에서 통계를 볼 수 있어요
+// 1:1 문의 메일: 환경 변수(Secret) RESEND_API_KEY(resend.com 키)와 INQUIRY_TO(받을 이메일)를 넣으면
+//   문의가 '(손품)문의메일' 제목으로 그 주소에 옵니다. 받는 주소는 사이트·저장소 어디에도 적지 않아요.
+//   키가 없어도 문의는 D1에 저장돼 /admin 에서 볼 수 있어요.
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS members (vid TEXT PRIMARY KEY, nick TEXT, first_day TEXT, last_day TEXT)`,
@@ -13,6 +16,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS scores (vid TEXT PRIMARY KEY, nick TEXT, xp INTEGER, stamps INTEGER, minutes INTEGER, updated INTEGER)`,
   `CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT, ts INTEGER, vid TEXT, type TEXT, target TEXT, extra TEXT, ref TEXT, device TEXT)`,
   `CREATE TABLE IF NOT EXISTS excluded (k TEXT PRIMARY KEY, kind TEXT, added INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS inquiries (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT, cat TEXT, body TEXT, page TEXT, ip TEXT, created INTEGER, mailed INTEGER DEFAULT 0, done INTEGER DEFAULT 0)`,
   `CREATE INDEX IF NOT EXISTS idx_events_day ON events (day, type)`,
   `CREATE INDEX IF NOT EXISTS idx_posts_cat ON posts (cat, id)`,
   `CREATE INDEX IF NOT EXISTS idx_chat_room ON chat (room, id)`,
@@ -185,7 +189,44 @@ export async function onRequest(ctx) {
     return json({ ok: true });
   }
 
+  // ── 1:1 문의
+  if (path === 'inquiry' && method === 'POST') {
+    if (clean(body.website, 50)) return json({ ok: true, mailed: false }); // 자동 등록 방지용 빈칸
+    const email = clean(body.email, 120).toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return err('답변 받을 이메일 주소를 정확히 적어 주세요');
+    const cat = ['이용 문의', '오류 신고', '기능 제안', '자료 요청', '제휴·광고', '기타'].includes(body.cat) ? body.cat : '기타';
+    const text = clean(body.body, 3000);
+    if (text.length < 5) return err('문의 내용을 5자 이상 적어 주세요');
+    if (await tooFast(db, 'inquiries', ip, 60e3)) return err('잠시 후 다시 보내 주세요 (1분에 한 번)', 429);
+    const page = clean(body.page, 200);
+    const r = await db.prepare('INSERT INTO inquiries (email, cat, body, page, ip, created) VALUES (?, ?, ?, ?, ?, ?)').bind(email, cat, text, page, ip, now).run();
+    let mailed = false;
+    if (env.RESEND_API_KEY && env.INQUIRY_TO) {
+      const when = new Date(now + 9 * 3600e3).toISOString().replace('T', ' ').slice(0, 16);
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: env.INQUIRY_FROM || '손품협회 <onboarding@resend.dev>',
+          to: [env.INQUIRY_TO],
+          reply_to: email,
+          subject: `(손품)문의메일 · ${cat} · ${email}`,
+          text: `손품협회 1:1 문의가 왔어요.\n\n유형: ${cat}\n답변 받을 이메일: ${email}\n받은 시각: ${when} (한국 시간)\n보낸 화면: ${page || '-'}\n\n── 문의 내용 ──\n${text}\n\n이 메일에 바로 '답장'하면 문의한 분(${email})에게 답변이 가요.`,
+        }),
+      }).catch(() => null);
+      mailed = !!(res && res.ok);
+      if (mailed) await db.prepare('UPDATE inquiries SET mailed = 1 WHERE id = ?').bind(r.meta.last_row_id).run();
+    }
+    return json({ ok: true, mailed });
+  }
+
   // ── 관리자
+  if (path === 'admin/inquiries') {
+    if (!admin) return err('권한 없음', 403);
+    if (method === 'POST' && body.id) { await db.prepare('UPDATE inquiries SET done = ? WHERE id = ?').bind(body.done ? 1 : 0, Number(body.id)).run(); return json({ ok: true }); }
+    const rows = await db.prepare('SELECT id, email, cat, body, page, created, mailed, done FROM inquiries ORDER BY id DESC LIMIT 200').all();
+    return json({ items: rows.results, mailOn: !!(env.RESEND_API_KEY && env.INQUIRY_TO) });
+  }
   if (path === 'admin/login' && method === 'POST') {
     if (!adminToken) return err('ADMIN_PASSWORD 가 설정되지 않았어요', 503);
     if ((await sha(clean(body.password, 200) + '|sonpum-admin')) !== adminToken) return err('비밀번호가 달라요', 403);
