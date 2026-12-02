@@ -106,11 +106,15 @@ def periods(cyc, years):
     return [str(y) for y in range(t.year - years, t.year + 1)]
 
 
-def series(tbl, cyc, years, item_pat=None):
-    probe(tbl, cyc)
+def series(tbl, cyc, years, item_pat=None, have=None):
+    """have: 이미 받은 시점 목록. 최근 몇 시점만 다시 받고 나머지는 건너뜁니다."""
     rows = []
+    plist = periods(cyc, years)
+    have = set(have or [])
+    plist = [p for p in plist if p not in have] + [p for p in plist if p in have][-4:]
+    print(f"  {tbl}: 받을 시점 {len(plist)}개", flush=True)
     fails = 0
-    for p in periods(cyc, years):
+    for p in sorted(set(plist)):
         try:
             got = all_rows("SttsApiTblData.do", STATBL_ID=tbl, DTACYCLE_CD=cyc, WRTTIME_IDTFR_ID=p)
         except Exception as e:  # noqa: BLE001
@@ -144,6 +148,16 @@ def series(tbl, cyc, years, item_pat=None):
     return {reg: {k: dict(sorted(v.items())) for k, v in d.items()} for reg, d in data.items()}, labels
 
 
+def merge(old, new, labels):
+    out = json.loads(json.dumps(old or {"R": {}, "labels": {}}))
+    for reg, d in new.items():
+        o = out["R"].setdefault(reg, {})
+        for k, v in d.items():
+            o.setdefault(k, {}).update(v)
+    out.setdefault("labels", {}).update(labels)
+    return out
+
+
 def main():
     if not KEY:
         print("REB_KEY 가 없어 R-ONE 데이터를 건너뜁니다.")
@@ -152,7 +166,12 @@ def main():
     print(f"R-ONE 통계표 {len(tables)}개", flush=True)
     if tables:
         print("  예시:", tables[0], flush=True)
+    prev = json.load(open(OUT, encoding="utf-8")) if os.path.exists(OUT) else {}
     out = {"updated": dt.date.today().isoformat(), "source": "한국부동산원 R-ONE 부동산통계정보"}
+    for k in ("wsale", "wjeon", "wsd", "buyer"):
+        if prev.get(k):
+            out[k] = prev[k]
+    have = lambda k: {t for d in (prev.get(k) or {}).get("R", {}).values() for s in d.values() for t in s}
     y = dt.date.today().year
 
     print("주간 아파트 매매가격지수 찾는 중…", flush=True)
@@ -162,33 +181,41 @@ def main():
         cands = find_tables(wk, must, avoid=("규모", "연령", "변동률", "중위", "평균"))
         for t in cands[:3]:
             try:
-                d, labels = series(t["STATBL_ID"], "WK", 3)
+                d, labels = series(t["STATBL_ID"], "WK", 2, have=have(key))
             except Exception as e:  # noqa: BLE001
                 print("  실패:", e, flush=True)
                 continue
             if d:
-                out[key] = {"table": t.get("STATBL_NM"), "R": d, "labels": labels}
+                out[key] = merge(prev.get(key), d, labels)
+                out[key]["table"] = t.get("STATBL_NM")
+                save(out)
                 break
 
     print("매입자거주지별 아파트 매매거래 찾는 중…", flush=True)
     cands = find_tables(tables, ["(월) 매입자거주지별 아파트매매"]) or find_tables(tables, ["매입자거주지별", "아파트"])
     for t in cands[:3]:
         try:
-            d, labels = series(t["STATBL_ID"], t.get("DTACYCLE_CD") or "MM", 7)
+            d, labels = series(t["STATBL_ID"], t.get("DTACYCLE_CD") or "MM", 6, have=have("buyer"))
         except Exception as e:  # noqa: BLE001
             print("  실패:", e, flush=True)
             continue
         if d:
-            out["buyer"] = {"table": t.get("STATBL_NM"), "R": d, "labels": labels}
+            out["buyer"] = merge(prev.get("buyer"), d, labels)
+            out["buyer"]["table"] = t.get("STATBL_NM")
+            save(out)
             break
 
     if len(out) <= 2:
         print("R-ONE 에서 받은 자료가 없어요.")
         sys.exit(1)
+    save(out)
+    print("저장:", {k: len(v.get("R", {})) for k, v in out.items() if isinstance(v, dict)}, flush=True)
+
+
+def save(out):
     os.makedirs("hist", exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
-    print("저장:", {k: len(v.get("R", {})) for k, v in out.items() if isinstance(v, dict)}, flush=True)
 
 
 if __name__ == "__main__":
