@@ -83,12 +83,13 @@ function mkLMAP(){ if(LMAP&&LMAP.__el===$('labMap')) return LMAP;
   LMAP=new kakao.maps.Map($('labMap'),{center:new kakao.maps.LatLng(37.45,126.95),level:10}); LMAP.__el=$('labMap'); LMAP.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
   kakao.maps.event.addListener(LMAP,'idle',()=>{ if(LMAP.__dots&&LMAP.__dots.length>600) paintDots(); });
   applyMapType(); return LMAP; }
+function polyOp(has){ mapPref(); const see=LAB.cad||LAB.mtype==='sky'; return has?(see?.42:.78):(see?.15:.5); }
 function mapPref(){ if(LAB.mtype===undefined){ let o={}; try{ o=JSON.parse(localStorage.getItem('sonpum_mt')||'{}')||{}; }catch(e){} LAB.mtype=o.m==='sky'?'sky':'road'; LAB.cad=!!o.c; } }
 function applyMapType(){ mapPref();
   document.querySelectorAll('[data-mt]').forEach(b=>{ const t=b.dataset.mt; b.classList.toggle('on',t==='sky'?LAB.mtype==='sky':t==='road'?LAB.mtype!=='sky':t==='cad'?LAB.cad:false); });
   if(!LMAP||!window.kakao||!kakao.maps.MapTypeId) return; const T=kakao.maps.MapTypeId;
   try{ LMAP.setMapTypeId(LAB.mtype==='sky'?T.HYBRID:T.ROADMAP); }catch(e){}
-  try{ LMAP.removeOverlayMapTypeId(T.USE_DISTRICT); }catch(e){} if(LAB.cad){ try{ LMAP.addOverlayMapTypeId(T.USE_DISTRICT); }catch(e){} } }
+  try{ LMAP.removeOverlayMapTypeId(T.USE_DISTRICT); }catch(e){} if(LAB.cad){ try{ LMAP.addOverlayMapTypeId(T.USE_DISTRICT); }catch(e){} } (typeof LPOLY!=='undefined'?LPOLY:[]).forEach(p=>{ try{ p.setOptions({fillOpacity:polyOp(p.__r)}); }catch(e){} }); }
 document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-mt]'); if(!b) return; mapPref(); const t=b.dataset.mt;
   if(t==='save') return saveMap(); if(t==='cad'){ LAB.cad=!LAB.cad; if(LAB.cad&&LMAP&&LMAP.getLevel()>5) toast('지적편집도는 지도를 동네 크기까지 확대하면 보여요.'); } else LAB.mtype=t;
   try{ localStorage.setItem('sonpum_mt',JSON.stringify({m:LAB.mtype,c:LAB.cad})); }catch(e){} applyMapType(); });
@@ -146,7 +147,7 @@ async function drawPolys(val,colr,fmt,legend,onclick){
     mkLMAP();
     LMAP.__dots=null; LMAP.__save={kind:'poly',g,val,colr,fmt}; LMK.forEach(m=>m.setMap(null)); LMK=[]; LPOLY.forEach(p=>p.setMap(null)); LPOLY=[]; const BD=new kakao.maps.LatLngBounds(); let nb=0;
     Object.entries(g).forEach(([gk,rings])=>{ const r=geoVal(gk,val); const c=r?colr(r.v):'#e9ecf1'; if(r) rings.forEach(ring=>ring.forEach(([x,y],i)=>{ if(i%4===0){ BD.extend(new kakao.maps.LatLng(y,x)); nb++; } }));
-      rings.forEach(ring=>{ const pg=new kakao.maps.Polygon({path:ring.map(([x,y])=>new kakao.maps.LatLng(y,x)),strokeWeight:1,strokeColor:'#ffffff',strokeOpacity:1,fillColor:c,fillOpacity:r?.78:.5}); pg.setMap(LMAP); LPOLY.push(pg);
+      rings.forEach(ring=>{ const pg=new kakao.maps.Polygon({path:ring.map(([x,y])=>new kakao.maps.LatLng(y,x)),strokeWeight:1,strokeColor:'#ffffff',strokeOpacity:1,fillColor:c,fillOpacity:polyOp(!!r)}); pg.__r=!!r; pg.setMap(LMAP); LPOLY.push(pg);
         if(r){ kakao.maps.event.addListener(pg,'click',()=>onclick&&onclick(r.k)); } });
       if(r){ const big=rings.reduce((a,b)=>b.length>a.length?b:a); const cx=big.reduce((a,p)=>a+p[0],0)/big.length, cy=big.reduce((a,p)=>a+p[1],0)/big.length;
         const d=document.createElement('div'); d.style.cssText='font-size:10.5px;font-weight:800;color:#1b1d22;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap;pointer-events:none;text-align:center;line-height:1.15'; d.innerHTML=esc(gk.split('|')[1].replace(/^(.+?시)(.+구)$/,'$2'))+'<br>'+esc(fmt(r.v));
