@@ -11,7 +11,7 @@ permissions:
 jobs:
   supply:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       TZ: Asia/Seoul
       DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
