@@ -15,6 +15,7 @@ import json
 import os
 import re
 import sys
+import time
 from collections import defaultdict
 
 import build_kosis as K
@@ -135,6 +136,55 @@ def build(name, words, must, avoid=(), orgs=None, prefer=(), years=10, prds=("M"
             return {"table": t["TBL_NM"], "id": t["TBL_ID"], "org": t.get("ORG_ID"), "prd": prd, "unit": rows[0].get("UNIT_NM", ""), "R": R}
     return None
 
+EMP_TABLES = [("118", "DT_118N_SAUPM75"), ("118", "DT_118N_SAUPM78"), ("118", "DT_118N_SAUPN75"), ("118", "DT_118N_SAUPN78")]
+TOTAL_RE = re.compile(r"^(전체|계|합계|총계|소계|전산업|전 산업|전규모|전체규모|규모계|산업계)")
+
+
+def emp_direct(years=4):
+    """고용노동부 사업체노동실태현황(시군구별 8개시·9개도) 표에서 산업·규모 '전체'만 골라 시·군·구 종사자 수를 받습니다."""
+    end = dt.date.today().year
+    rows = []
+    for org, tbl in EMP_TABLES:
+        meta = K.get(f"{K.BASE}/statisticsData.do", {"method": "getMeta", "type": "ITM", "orgId": org, "tblId": tbl})
+        if not isinstance(meta, list) or not meta:
+            print(f"  {tbl} 메타 없음: {str(meta)[:160]}", flush=True)
+            continue
+        objs = {}
+        for m in meta:
+            oid = str(m.get("OBJ_ID") or "")
+            objs.setdefault(oid, {"sn": int(m.get("OBJ_ID_SN") or 99), "nm": m.get("OBJ_NM"), "it": []})["it"].append(m)
+        dims = sorted([(v["sn"], k, v) for k, v in objs.items() if k.upper() not in ("ITEM", "ITM")], key=lambda x: x[0])
+        items = next((v["it"] for k, v in objs.items() if k.upper() in ("ITEM", "ITM")), [])
+        print(f"  {tbl} 분류: {[(k, v['nm'], len(v['it'])) for _, k, v in dims]} · 항목 {[(i.get('ITM_ID'), i.get('ITM_NM')) for i in items][:8]}", flush=True)
+        if not dims:
+            continue
+        prm = {"method": "getList", "orgId": org, "tblId": tbl, "prdSe": "Y"}
+        itm = [i for i in items if "종사자" in str(i.get("ITM_NM")) and not re.search(r"남|여", str(i.get("ITM_NM")))] or items
+        prm["itmId"] = "+".join(str(i["ITM_ID"]) for i in itm[:3]) + "+" if itm else "ALL"
+        prm["objL1"] = "ALL"
+        for n, (_, oid, v) in enumerate(dims[1:], start=2):
+            tot = next((i for i in v["it"] if TOTAL_RE.match(str(i.get("ITM_NM") or "").strip())), None) or next((i for i in v["it"] if not i.get("UP_ITM_ID")), v["it"][0])
+            prm[f"objL{n}"] = str(tot["ITM_ID"])
+        got = []
+        for y in range(end - years, end + 1):
+            res = K.get(f"{K.BASE}/Param/statisticsParameterData.do", {**prm, "startPrdDe": str(y), "endPrdDe": str(y)})
+            if isinstance(res, list):
+                got += res
+            elif str((res or {}).get("err")) != "30":
+                print(f"  {tbl} {y}: {str(res)[:160]}", flush=True)
+            time.sleep(0.3)
+        print(f"  {tbl}: {len(got)}행", flush=True)
+        if got:
+            sample(got)
+        rows += got
+    if not rows:
+        return None
+    R = regional(rows)
+    print(f"  사업체노동실태현황 종사자: 지역 {len(R)}곳", flush=True)
+    if len(R) < 100:
+        return None
+    return {"table": "시군구별 사업체수 및 종사자수 (고용노동부 사업체노동실태현황)", "id": "+".join(t for _, t in EMP_TABLES), "org": "118", "prd": "Y", "unit": "명", "R": R}
+
 
 def main():
     if not K.KEY:
@@ -148,7 +198,7 @@ def main():
         "m2": dict(words=["통화 및 유동성 M2", "M2 광의통화", "광의통화"], must=["M2"], avoid=("구성",), years=12, prds=("M",)),
         "thp": dict(words=["토지거래허가 현황", "토지거래허가", "토지거래 허가 현황"], must=["토지거래"], prefer=("허가", "현황"), years=10, prds=("M", "Y")),
         "frgn": dict(words=["외국인주민 현황 시군구", "지방자치단체 외국인주민 현황", "시군구별 외국인주민"], must=["외국인"], prefer=("시군구", "지방자치단체"), years=8, prds=("Y",), min_regions=50),
-        "emp": dict(words=["시군구별 산업별 사업체수 종사자수", "시군구별 사업체수 및 종사자수", "시군구 산업대분류별 사업체수 종사자수", "전국사업체조사 시군구", "시도 산업 사업체구분별 사업체수 종사자수"], must=["종사자"], avoid=("성별", "규모별", "조직형태", "대표자", "연령", "농림어업", "외국인", "제품별", "읍면", "창설", "제조업"), prefer=("시군구", "시·군·구"), years=2, prds=("Y",), min_regions=100, recent=True),
+        "emp": dict(words=["시군구별 산업별 사업체수 종사자수", "시군구별 사업체수 및 종사자수", "시군구 산업대분류별 사업체수 종사자수", "전국사업체조사 시군구", "시도 산업 사업체구분별 사업체수 종사자수"], must=["종사자"], avoid=("성별", "규모별", "조직형태", "대표자", "연령", "농림어업", "외국인", "제품별", "읍면", "창설", "제조업"), prefer=("시군구", "시·군·구"), years=3, prds=("Y",), min_regions=100, recent=True, tables=[("101", t, "전국사업체조사 시군구") for t in ("DT_1K52C03", "DT_1K52C01", "DT_1K52C02", "DT_1K52D01", "DT_1K52D03")]),
     }
     only = sys.argv[1:]
     for key, job in jobs.items():
@@ -156,7 +206,13 @@ def main():
             out[key] = old.get(key)
             continue
         try:
-            got = build(key, **job)
+            got = None
+            if key == "emp":
+                try:
+                    got = emp_direct()
+                except Exception as e:  # noqa: BLE001
+                    print("  emp(고용노동부) 실패:", e, flush=True)
+            got = got or build(key, **job)
         except Exception as e:  # noqa: BLE001
             print(f"  {key} 실패: {e}", flush=True)
             got = None
