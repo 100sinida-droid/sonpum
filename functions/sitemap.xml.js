@@ -1,4 +1,4 @@
-// /sitemap.xml — 홈, 단지 목록, 시·군·구별 페이지, 단지별 페이지(5,000곳)를 검색엔진에 알려 줍니다.
+// /sitemap.xml — 홈, 단지 목록, 시·군·구별 페이지, 단지별 페이지(전국)를 검색엔진에 알려 줍니다.
 export async function onRequest({ request, env }) {
   const origin = new URL(request.url).origin;
   const txt = await (await env.ASSETS.fetch(new URL('/data.js', request.url))).text();
