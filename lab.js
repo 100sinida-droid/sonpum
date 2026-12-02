@@ -110,10 +110,10 @@ function regionCenters(){ const g={}; CX.forEach(c=>{ if(!c.geo) return; const k
 window.renderLab=async function(){
   const box=$('lab'); if(!box) return;
   const tabs=BUNDLES.map(([b,ts])=>`<div class="lab-bundle"><span>${b}</span><div class="chips">${ts.map(([k,t])=>`<button class="chip ${k===LAB.tab?'on':''}" data-lt="${k}">${t}</button>`).join('')}</div></div>`).join('');
-  box.innerHTML=`<div class="card"><div class="lab-head"><div><div class="sec-title" style="margin:0"><span class="bar"></span>손품 분석실</div><small style="color:var(--sub)">국토교통부 실거래가 2015년~ 서울·경기·인천 아파트 매매·전세 <span id="labUp"></span></small></div></div>${tabs}</div><div id="labBody"><div class="empty" style="padding:40px">분석 자료를 불러오는 중…</div></div>`;
+  box.innerHTML=`<div class="card"><div class="lab-head"><div><div class="sec-title" style="margin:0"><span class="bar"></span>손품 분석실</div><small style="color:var(--sub)">국토교통부 실거래가 2015년~ <span id="labScope">전국</span> 아파트 매매·전세 <span id="labUp"></span></small></div></div>${tabs}</div><div id="labBody"><div class="empty" style="padding:40px">분석 자료를 불러오는 중…</div></div>`;
   box.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>{ LAB.tab=b.dataset.lt; track('lab',LAB.tab); renderLab(); });
   if(location.protocol==='file:'){ $('labBody').innerHTML='<div class="card mt"><div class="empty">분석실은 사이트를 올린 뒤(https 주소)에서 열려요.</div></div>'; return; }
-  const free=['supply','unsold','income','macro','weekly','buyer'].includes(LAB.tab); try{ await loadBase(); }catch(e){ if(free){ try{ await VIEWS[LAB.tab](); }catch(e2){ console.error(e2); } return; } $('labBody').innerHTML=`<div class="card mt"><div class="empty">${esc(e.message)}<br><small>그동안 시장·경제지표의 입주·분양, 미분양·인구이동, 시장 지표는 바로 볼 수 있어요.</small></div></div>`; return; }
+  const free=['supply','unsold','income','macro','weekly','buyer'].includes(LAB.tab); try{ await loadBase(); const sc=$('labScope'); if(sc) sc.textContent=RJ&&RJ.R&&RJ.R['전국']?'전국':'수도권(지방 분석 자료는 모으는 중)'; }catch(e){ if(free){ try{ await VIEWS[LAB.tab](); }catch(e2){ console.error(e2); } return; } $('labBody').innerHTML=`<div class="card mt"><div class="empty">${esc(e.message)}<br><small>그동안 시장·경제지표의 입주·분양, 미분양·인구이동, 시장 지표는 바로 볼 수 있어요.</small></div></div>`; return; }
   $('labUp').textContent='· 자료 기준 '+RJ.updated;
   try{ await (VIEWS[LAB.tab]||VIEWS.peak)(); }catch(e){ console.error(e); $('labBody').innerHTML=`<div class="card mt"><div class="empty">화면을 그리다 문제가 생겼어요: ${esc(e.message)}</div></div>`; }
 };
@@ -586,7 +586,7 @@ function bindRegs(){ document.querySelectorAll('[data-rr]').forEach(b=>b.onclick
 /* 단지 화면에서 쓰는 장기 차트·비교 담기 */
 window.labDetail=async function(c){
   const el=$('labLong'); if(!el||location.protocol==='file:') return;
-  try{ await loadBase(); }catch(e){ el.innerHTML=''; return; }
+  try{ await loadBase(); const sc=$('labScope'); if(sc) sc.textContent=RJ&&RJ.R&&RJ.R['전국']?'전국':'수도권(지방 분석 자료는 모으는 중)'; }catch(e){ el.innerHTML=''; return; }
   const d=(await loadCx(regOf(c)))[c.id], s=sum(c); if(!$('labLong')) return;
   if(!d||!d.s.length){ el.innerHTML=''; return; }
   el.innerHTML=`<div class="card mt"><div class="sec-title"><span class="bar"></span>2015년부터 시세 흐름 <span style="color:var(--sub);font-size:13px;font-weight:600">${c.band}㎡ 대표 면적</span><span class="more" id="toCmp">비교에 담기 ›</span></div>
