@@ -94,66 +94,69 @@ def region_name(names):
     return sido + (" " + " ".join(gu[:2]) if gu else "")
 
 
-def build_unsold(start, end):
-    ts = find_table(["미분양주택현황", "시군구별 미분양현황", "미분양현황"], "116", ["미분양"], prefer=("시군구", "시·군·구", "규모별"))
-    for t in ts:
-        rows = fetch_table("116", t["TBL_ID"], start, end)
-        if not rows:
+def parse_unsold(rows, key, data):
+    for r in rows:
+        nms = [r.get(f"C{i}_NM", "") for i in range(1, 5)]
+        if any(n and ("공공" in n or "민간" in n) for n in nms):
+            continue  # 부문별 세부 행은 빼고 합계만
+        if any(n and re.search(r"(초과|이하|미만|이상|㎡)", n) for n in nms):
+            continue  # 규모별 세부 행 제외
+        reg = region_name(nms)
+        if not reg:
             continue
-        print(f"  사용: {t['TBL_ID']} {t['TBL_NM']} {len(rows)}행 · 예시 {rows[0]}", flush=True)
-        data = defaultdict(lambda: defaultdict(float))
-        for r in rows:
-            nms = [r.get(f"C{i}_NM", "") for i in range(1, 5)]
-            if any(n and ("공공" in n or "민간" in n) for n in nms):
-                continue  # 부문별 세부 행은 빼고 합계만
-            if any(n and re.search(r"(초과|이하|미만|이상|㎡)", n) for n in nms):
-                continue  # 규모별 세부 행 제외
-            reg = region_name(nms)
-            if not reg:
-                continue
-            itm = r.get("ITM_NM", "")
-            key = "after" if "준공" in itm else "all"
-            try:
-                v = float(str(r.get("DT", "")).replace(",", ""))
-            except ValueError:
-                continue
-            data[f"{reg}|{key}"][r["PRD_DE"]] = max(data[f"{reg}|{key}"][r["PRD_DE"]], v)
-        if data:
-            out = defaultdict(dict)
-            for k, v in data.items():
-                reg, key = k.split("|")
-                out[reg][key] = {m: int(x) for m, x in sorted(v.items())}
-            return {"table": t["TBL_NM"], "id": t["TBL_ID"], "R": out}
-    return None
+        try:
+            v = float(str(r.get("DT", "")).replace(",", ""))
+        except ValueError:
+            continue
+        d = data[reg][key]
+        d[r["PRD_DE"]] = max(d.get(r["PRD_DE"], 0), int(v))
+
+
+def build_unsold(start, end):
+    data = defaultdict(lambda: {"all": {}, "after": {}})
+    used = []
+    for tbl, nm, key in [("DT_MLTM_2082", "시·군·구별 미분양현황", "all"), ("DT_MLTM_5328", "공사완료후 미분양현황", "after")]:
+        rows = fetch_table("116", tbl, start, end)
+        print(f"  {nm}: {len(rows)}행" + (f" · 예시 {rows[0]}" if rows else ""), flush=True)
+        if rows:
+            parse_unsold(rows, key, data)
+            used.append(nm)
+    if not data:
+        return None
+    return {"table": " · ".join(used), "R": {r: {k: dict(sorted(v.items())) for k, v in d.items()} for r, d in data.items()}}
 
 
 def build_migration(start, end):
-    ts = find_table(["시군구별 이동자수", "시도별 이동자수", "인구이동"], "101", ["이동자수"], prefer=("시군구", "전입", "전출"))
-    for t in ts:
-        rows = fetch_table("101", t["TBL_ID"], start, end)
-        if not rows:
+    tbl = "DT_1B26001_A01"
+    rows = fetch_table("101", tbl, start, end)
+    print(f"  시군구별 이동자수: {len(rows)}행" + (f" · 예시 {rows[0]}" if rows else ""), flush=True)
+    data = defaultdict(lambda: defaultdict(dict))
+    items = set()
+    for r in rows:
+        nms = [r.get(f"C{i}_NM", "") for i in range(1, 4)]
+        reg = region_name(nms)
+        if not reg:
             continue
-        print(f"  사용: {t['TBL_ID']} {t['TBL_NM']} {len(rows)}행 · 예시 {rows[0]}", flush=True)
-        data = defaultdict(lambda: defaultdict(dict))
-        for r in rows:
-            nms = [r.get(f"C{i}_NM", "") for i in range(1, 4)]
-            if any(n and ("남자" == n or "여자" == n) for n in nms):
-                continue
-            reg = region_name(nms)
-            if not reg:
-                continue
-            itm = r.get("ITM_NM", "")
-            key = "in" if "총전입" in itm else "out" if "총전출" in itm else "net" if "순이동" in itm else None
-            if not key:
-                continue
-            try:
-                data[reg][r["PRD_DE"]][key] = int(float(str(r.get("DT", "")).replace(",", "")))
-            except ValueError:
-                pass
-        if data:
-            return {"table": t["TBL_NM"], "id": t["TBL_ID"],
-                    "R": {reg: {m: v for m, v in sorted(ms.items())} for reg, ms in data.items()}}
-    return None
+        itm = r.get("ITM_NM", "")
+        items.add(itm)
+        t = itm.replace(" ", "")
+        key = ("in" if t.startswith("총전입") or t.startswith("전입자") or t == "전입" else
+               "out" if t.startswith("총전출") or t.startswith("전출자") or t == "전출" else
+               "net" if t.startswith("순이동") and "률" not in t else None)
+        if not key:
+            continue
+        try:
+            data[reg][r["PRD_DE"]][key] = int(float(str(r.get("DT", "")).replace(",", "")))
+        except ValueError:
+            pass
+    print(f"  항목: {sorted(items)}", flush=True)
+    for reg in data:
+        for m, v in data[reg].items():
+            if "net" not in v and "in" in v and "out" in v:
+                v["net"] = v["in"] - v["out"]
+    if not data:
+        return None
+    return {"table": "시군구별 이동자수", "id": tbl, "R": {reg: dict(sorted(ms.items())) for reg, ms in data.items()}}
 
 
 def main():
