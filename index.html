@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>손품협회 · 전국 아파트 실거래가와 랜선 임장</title>
-<meta name="description" content="서울·경기·인천부터 부산·대구·광주·대전·울산·세종·제주까지 전국 아파트 실거래가, 월별 시세 추이, 우리 동네 대장 아파트, 임장 영상을 지도로 둘러보는 무료 랜선 임장 사이트. 집값 맞히기 게임, 예산 계산기, 지역 분석실, 커뮤니티와 실시간 채팅.">
+<title>손품협회 · 부동산 유료 사이트 기능을 무료로 | 전국 아파트 실거래가·분석</title>
+<meta name="description" content="부동산 유료 분석 사이트에서 돈 내고 보던 기능을 무료로. 전국 아파트 실거래가, 전세가율, 고점 대비 하락률, 미분양·입주 물량, 인구이동, 소득, 규제지역, 위성·지적편집도 데이터맵까지 47가지 분석을 회원가입 없이 볼 수 있어요.">
 <meta name="keywords" content="아파트 실거래가,아파트 시세,전국 아파트 시세,랜선 임장,임장 영상,서울 아파트,경기 아파트,인천 아파트,부산 아파트,대구 아파트,광주 아파트,대전 아파트,울산 아파트,세종 아파트,제주 아파트,대장 아파트,부동산 커뮤니티,집값 맞히기">
 <link rel="canonical" href="https://sonpum.pages.dev/">
 <meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="손품협회">
-<meta property="og:title" content="손품협회 · 전국 아파트 실거래가와 랜선 임장">
-<meta property="og:description" content="우리 동네 아파트, 지금 얼마일까? 전국 아파트 실거래가와 시세 흐름을 지도로 한눈에. 집값 맞히기 게임까지 무료.">
+<meta property="og:title" content="손품협회 · 부동산 유료 사이트 기능, 여기선 전부 무료">
+<meta property="og:description" content="실거래가·전세가율·미분양·입주·인구·소득·데이터맵까지 47가지 부동산 분석을 무료로. 회원가입 없이 바로 보세요.">
 <meta property="og:image" content="https://sonpum.pages.dev/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -367,6 +367,55 @@ textarea.memo{width:100%;background:var(--panel2);border:1px solid var(--line);c
 .mtile b{display:block;margin-top:8px;font-size:16px}
 .mtile small{display:block;color:var(--sub);font-size:12.5px;margin-top:2px}
 @media(max-width:900px){.mtiles{grid-template-columns:repeat(3,1fr)}.mhero{padding:22px 18px}.mhero h2{font-size:23px}.msearch input{font-size:16px;padding:14px}}
+
+/* ── 무료 공개 컨셉 (메인·전체) ── */
+.freebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:linear-gradient(90deg,#141a2e,#2a1f4e);color:#fff;border-radius:14px;padding:10px 16px;margin-bottom:16px;font-size:13.5px;cursor:pointer}
+.freebar b{color:#ffd76a}.freebar .fb-go{margin-left:auto;font-weight:700;color:#fff;opacity:.9;white-space:nowrap}
+.freebar.hide{display:none}
+.fhero{position:relative;overflow:hidden;border-radius:24px;padding:34px 34px 26px;margin-bottom:18px;color:#fff;background:radial-gradient(1200px 400px at 85% -20%,#e8364a55,transparent 60%),radial-gradient(700px 380px at 0% 120%,#6a5ae066,transparent 60%),linear-gradient(135deg,#0f1426 0%,#1d2342 55%,#2b1d48 100%)}
+.fhero .eyebrow{display:inline-flex;align-items:center;gap:6px;background:#ffffff1a;border:1px solid #ffffff33;border-radius:99px;padding:6px 12px;font-size:13px;font-weight:700}
+.fhero h2{font-size:36px;line-height:1.25;letter-spacing:-1.2px;margin-top:14px}
+.fhero h2 em{font-style:normal;background:linear-gradient(90deg,#ffd76a,#ff8a5c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.fhero p.sub{opacity:.85;margin-top:10px;font-size:16px;max-width:640px}
+.fhero .msearch input{box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.fhero .msearch button{background:linear-gradient(135deg,#e8364a,#ff7a45)}
+.fnums{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:22px;position:relative;z-index:1}
+.fnum{background:#ffffff12;border:1px solid #ffffff22;border-radius:14px;padding:12px 12px 10px}
+.fnum b{display:block;font-size:24px;font-weight:900;letter-spacing:-.5px}.fnum b small{font-size:14px;font-weight:700;margin-left:2px;opacity:.85}
+.fnum>span{font-size:12px;opacity:.75}
+.fnum.zero b{color:#ffd76a}
+.fsec{margin-bottom:18px}
+.fsec-h{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.fsec-h h3{font-size:22px;letter-spacing:-.6px}.fsec-h h3 em{font-style:normal;color:var(--accent)}
+.fsec-h p{color:var(--sub);font-size:14px;margin-top:2px}
+.fcats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.fcats button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 13px;font-size:13.5px;font-weight:700;color:var(--sub)}
+.fcats button.on{background:#1b1d22;color:#fff;border-color:#1b1d22}
+.fcats button i{font-style:normal;opacity:.6;margin-left:4px;font-weight:600}
+.fgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.fcard{position:relative;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;cursor:pointer;transition:.15s;min-height:104px}
+.fcard:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(20,24,40,.09);border-color:#d2d6de}
+.fcard .ic{font-size:24px;line-height:1}
+.fcard b{display:block;font-size:15px;margin-top:8px;letter-spacing:-.3px}
+.fcard small{display:block;color:var(--sub);font-size:12.5px;margin-top:3px;line-height:1.4}
+.fcard .tg{position:absolute;top:10px;right:10px;display:flex;gap:4px}
+.fcard .tg span{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px}
+.tg .free{background:#e7f7ef;color:#0f8a57}.tg .hot{background:#ffe9ec;color:#e8364a}.tg .new{background:#efeaff;color:#6a5ae0}
+.fgroup{grid-column:1/-1;font-size:13px;font-weight:800;color:var(--sub);margin:8px 0 0;display:flex;align-items:center;gap:8px}
+.fgroup:first-child{margin-top:0}.fgroup::after{content:"";flex:1;height:1px;background:var(--line)}
+.fvs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fvs>div{border-radius:18px;padding:18px}
+.fvs .paid{background:#f1f3f6;color:#5d6470}.fvs .ours{background:linear-gradient(135deg,#fff4f0,#ffeef2);border:1.5px solid #ffc9cf}
+.fvs h4{font-size:15.5px;margin-bottom:8px}.fvs .ours h4{color:#e8364a}
+.fvs ul{padding:0;margin:0}.fvs li{list-style:none;font-size:14px;padding:5px 0;display:flex;gap:8px}
+.fvs .paid li::before{content:"✕";color:#a0a6b0;font-weight:800}.fvs .ours li::before{content:"✓";color:#14a46c;font-weight:900}
+.fsrc{display:flex;gap:8px;flex-wrap:wrap}
+.fsrc span{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;color:#374151}
+.fsrc span small{display:block;font-weight:500;color:var(--dim);font-size:11.5px}
+.nav .nfree{margin-left:auto;font-size:10px;font-weight:900;background:#e7f7ef;color:#0f8a57;border-radius:6px;padding:2px 6px}
+.lab-free{display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:linear-gradient(90deg,#141a2e,#2a1f4e);color:#fff;border-radius:99px;padding:5px 12px;font-size:12.5px;font-weight:700}
+.lab-free b{color:#ffd76a}
+@media(max-width:900px){.fhero{padding:24px 18px 18px;border-radius:18px}.fhero h2{font-size:25px}.fnums{grid-template-columns:repeat(3,1fr)}.fnum b{font-size:19px}.fgrid{grid-template-columns:repeat(2,1fr)}.fvs{grid-template-columns:1fr}.fcard{min-height:96px;padding:12px}.fcard .tg{position:static;margin-bottom:6px}.fsec-h h3{font-size:19px}}
 </style>
 </head>
 <body>
@@ -385,14 +434,40 @@ textarea.memo{width:100%;background:var(--panel2);border:1px solid var(--line);c
         <span class="pill">XP <b id="pXp">0</b></span>
       </div>
     </div>
+    <div class="freebar hide" id="freeBar" data-go="home" data-fanchor="1">💎 부동산 <b>유료 사이트 기능 <span class="fcnt">47</span>가지</b>를 무료로 · 회원가입 없이 · 이용료 0원<span class="fb-go">전체 기능 보기 ›</span></div>
 
     <section class="view" id="v-home">
-      <div class="mhero"><h2>전국 아파트 <span id="heroN">9,000</span>곳,<br>집에서 편하게 둘러보세요</h2><p>실거래가 · 시세 흐름 · 임장 영상을 한곳에서. 회원가입 없이 무료예요.</p>
-        <form class="msearch" id="mSearch"><input id="mQ" placeholder="아파트 이름이나 동네를 입력하세요 (예: 송도, 잠실엘스)" autocomplete="off"><button>찾기</button></form></div>
+      <div class="fhero">
+        <span class="eyebrow">💸 부동산 유료 사이트 기능, 무료로 풀었어요</span>
+        <h2>돈 내고 보던 부동산 분석,<br>여기선 <em>전부 무료</em>예요</h2>
+        <p class="sub">실거래가·전세가율·고점 대비 하락률부터 미분양·입주 물량·인구이동·소득·규제지역까지. 유료 분석 사이트에서 보던 화면을 <b>회원가입 없이</b> 바로 보세요.</p>
+        <form class="msearch" id="mSearch"><input id="mQ" placeholder="아파트 이름이나 동네를 입력하세요 (예: 송도, 잠실엘스)" autocomplete="off"><button>찾기</button></form>
+        <div class="fnums">
+          <div class="fnum"><b><span data-cnt="9500" id="heroN">9,500</span><small>곳</small></b><span>전국 아파트 단지</span></div>
+          <div class="fnum"><b><span data-cnt="47" class="fcnt">47</span><small>가지</small></b><span>분석·조회 기능</span></div>
+          <div class="fnum"><b><span data-cnt="250">250</span><small>곳</small></b><span>시·군·구 지역 분석</span></div>
+          <div class="fnum"><b><span data-cnt="19">19</span><small>가지</small></b><span>지도에 칠하는 지표</span></div>
+          <div class="fnum"><b>2015<small>년~</small></b><span>실거래 이력</span></div>
+          <div class="fnum zero"><b>0<small>원</small></b><span>이용료 · 가입 없음</span></div>
+        </div>
+      </div>
+      <div class="card fsec" id="fCatalog">
+        <div class="fsec-h"><div><h3>유료 사이트에 있던 기능 <em><span class="fcnt">47</span>가지</em>, 전부 열어 뒀어요</h3><p>카드를 누르면 바로 그 화면으로 가요. 매일·매주 공공데이터로 자동 갱신돼요.</p></div></div>
+        <div class="fcats" id="fCats"></div>
+        <div class="fgrid" id="fGrid"></div>
+      </div>
+      <div class="grid2 fsec">
+        <div class="card"><div class="sec-title"><span class="bar"></span>유료 사이트 vs 손품협회</div>
+          <div class="fvs"><div class="paid"><h4>보통의 유료 분석 사이트</h4><ul><li>월 구독료나 기능별 결제</li><li>회원가입·로그인 필수</li><li>무료 회원은 화면 일부만</li><li>지역·횟수 제한</li></ul></div>
+          <div class="ours"><h4>손품협회</h4><ul><li>이용료 0원, 결제 없음</li><li>회원가입 없이 바로</li><li>모든 분석 화면 전체 공개</li><li>전국 17개 시·도 전부</li></ul></div></div></div>
+        <div class="card"><div class="sec-title"><span class="bar"></span>이런 공공데이터로 만들어요</div>
+          <div class="fsrc"><span>국토교통부<small>아파트 매매·전월세 실거래</small></span><span>한국부동산원 R-ONE<small>주간 지수·수급·전망</small></span><span>통계청 KOSIS<small>미분양·인구이동·사업체</small></span><span>청약홈<small>분양·입주 일정</small></span><span>한국은행<small>가계대출·통화량</small></span><span>국세청<small>근로소득</small></span><span>행정안전부<small>인구·외국인 주민</small></span><span>공공데이터포털<small>학교·상가</small></span><span>미국 연준 FRED<small>금리·글로벌 지표</small></span></div>
+          <p style="color:var(--sub);font-size:13px;margin-top:10px">자료마다 출처와 갱신 주기는 <a data-flab="src" style="color:var(--accent);font-weight:700;cursor:pointer">통계 출처</a>에서 볼 수 있어요.</p></div>
+      </div>
       <div class="mtiles">
         <div class="mtile" data-go="list"><div class="ic">🔍</div><b>단지 찾기</b><small>실거래가·시세</small></div>
         <div class="mtile" data-go="map"><div class="ic">🗺️</div><b>임장 지도</b><small>지도로 둘러보기</small></div>
-        <div class="mtile" data-go="lab"><div class="ic">📊</div><b>분석실</b><small>고점·전세가율·지수</small></div>
+        <div class="mtile" data-go="lab"><div class="ic">📊</div><b>분석실</b><small>40가지 분석</small></div>
         <div class="mtile" data-go="videos"><div class="ic">🎬</div><b>임장 영상</b><small>유튜브 모아 보기</small></div>
         <div class="mtile" data-go="lounge"><div class="ic">💬</div><b>라운지</b><small>후기·질문</small></div>
         <div class="mtile" data-go="play"><div class="ic">🎯</div><b>놀이터</b><small>집값 맞히기</small></div>
@@ -641,7 +716,7 @@ function course(){
 
 /* ===== 네비 ===== */
 const svg=i=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${i}</svg>`;
-$('sideNav').innerHTML=NAV.map(n=>`<button data-go="${n.k}">${svg(n.i)}${n.t}</button>`).join('');
+$('sideNav').innerHTML=NAV.map(n=>`<button data-go="${n.k}">${svg(n.i)}${n.t}${n.k==='lab'?'<span class="nfree">무료</span>':''}</button>`).join('');
 $('bottomNav').innerHTML=NAV.filter(n=>!['rank','videos','charts','list','dex'].includes(n.k)).map(n=>`<button data-go="${n.k}">${svg(n.i)}${n.t.replace('내 임장 ','').replace('단지 ','').replace('임장 ','')}</button>`).join('');
 let cur='home', curCx=null;
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-go]'); if(b){ if(b.dataset.doc) docSel=b.dataset.doc; go(b.dataset.go); return; }
@@ -651,7 +726,7 @@ function go(k){ cur=k; track('view',k); document.querySelectorAll('.view').forEa
   if(PLAYK.includes(k)||k==='charts'||k==='dex') track('game',k);
   const nk=k==='detail'?'list':PLAYK.includes(k)?'play':k==='about'?'me':k;
   document.querySelectorAll('.nav [data-go],.bottom-nav [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===nk));
-  $('pageTitle').textContent=TITLES[k]; render(); window.scrollTo({top:0}); }
+  $('pageTitle').textContent=TITLES[k]; if($('freeBar')) $('freeBar').classList.toggle('hide',k==='home'); render(); window.scrollTo({top:0}); }
 function openCx(id){ curCx=id; if(CX[id]) track('cx',CX[id].name,CX[id].sido); go('detail'); }
 
 /* ===== 렌더 ===== */
@@ -686,7 +761,33 @@ function render(){
   if(cur==='rank') renderRank();
   if(cur==='me') renderMe();
 }
+/* ===== 무료로 풀어 둔 기능 목록 (메인) ===== */
+const FEATS=[
+ ['시장 흐름',[['board','📋','전국 현황판','주간 지수·거래량·미분양·금리를 한 화면에','hot'],['report','📰','주간 시황','데이터가 매주 자동으로 쓰는 시장 요약','hot'],['policy','🏛️','정책·규제지역','규제지역·토지거래허가구역 지도와 타임라인'],['multi','🧮','시도 멀티분석','17개 시·도 가격·거래·공급을 한 표로'],['weekly','📈','주간 증감·랭킹','부동산원 주간 매매·전세 변동 순위'],['index','📉','가격지수','실거래로 만든 매매·전세 지수'],['volume','🔥','거래량 증감','거래가 살아나는 동네 찾기'],['forecast','🔮','거래량 예측','신고 지연 보정과 3개월 예측','new'],['landp','📜','토지거래허가','허가 건수·면적 통계'],['buyer','🧳','외지인 거래','다른 지역 사람이 사는 비중'],['macro','💹','경제지표','한국·미국 금리, 환율, 물가'],['afford','💳','구입부담·대출','연봉 대비 집값, 가계대출, 통화량','new'],['income','💼','소득','시·군·구별 근로소득']]],
+ ['지역 분석',[['region','🔎','지역분석','한 지역의 가격·공급·인구·소득 종합','hot'],['plan','🏙️','도시기본계획','도심·부도심·계획인구 요약'],['demand','⚖️','수급·전망','매수우위·전세수급·전망지수'],['supply','🏗️','입주·분양','입주 물량과 청약 일정'],['unsold','🏚️','미분양·인구이동','미분양 추이와 전입·전출'],['jr','🔑','전세가율','전세가율 지도와 높은 단지','hot'],['jtrend','📊','매매·전세 추이','지역·단지 매매·전세 그래프']]],
+ ['지역 비교',[['rcmp','🆚','지역 비교','후보 지역 4곳을 나란히'],['rtech','📐','비교 기술분석','지역 이동평균 추세 비교'],['corr','🔗','상승률·상관관계','같이 움직이는 지역 찾기']]],
+ ['흐름·타이밍',[['flow','🧭','흐름 4분면','상승·둔화·하락·회복 판별','hot'],['lead','🚩','선도지수','비싼 단지 50곳으로 본 선행 흐름'],['agesize','🧱','연식·평형 흐름','신축·구축, 소형·대형 따로 보기'],['band','🎚️','세부흐름분석','가격대·연식·평형 조건별 흐름'],['tech','📏','기술적분석','이동평균·골든크로스']]],
+ ['아파트 분석',[['peak','⛰️','최고가 대비','고점 대비 지금 얼마나 빠졌나','hot'],['leader','👑','대장 아파트','지역별 대장 단지 시세'],['pop','👥','인구·대장시세','인구 규모와 대장 시세 비교'],['tier','🏅','급지표','아파트 급지 순위표'],['cmp','🔁','관심단지 비교','단지 시세 겹쳐 보기'],['cxtech','📐','단지 기술분석','단지 이동평균 신호'],['gap','💰','갭 작은 단지','매매−전세 갭이 작은 곳','hot']]],
+ ['지도·연구소',[['dmap','🗺️','데이터맵','19가지 지표 지도 + 위성·지적편집도','new'],['honey','🐝','벌집순환모형','가격·거래량 순환 위치'],['season','📅','거래 성수기','거래가 몰리는 달'],['foreign','🌏','외국인 주민','시·군·구 외국인 주민 수'],['src','📚','통계 출처','자료별 출처·갱신 주기']]],
+ ['기본 서비스',[['go:list','🏢','실거래가 조회','전국 단지 매매·전세 실거래'],['go:map','📍','임장 지도','지도에서 단지 둘러보기'],['go:videos','🎬','임장 영상','단지별 유튜브 임장 모음'],['go:charts','🏆','시세 랭킹','지역별 비싼 단지·오른 단지'],['go:dex','📇','단지 도감','다녀간 단지 모아 보기'],['go:play','🎯','부동산 놀이터','집값 맞히기·월드컵·성향 테스트'],['go:lounge','💬','라운지','지역별 후기·질문·채팅']]]
+];
+const FEAT_N=FEATS.reduce((a,[,l])=>a+l.length,0); let fCat='전체';
+function openFeat(k){ if(k.startsWith('go:')){ go(k.slice(3)); return; } window.__LABTAB=k; try{ if(typeof LAB!=='undefined') LAB.tab=k; }catch(e){} track('feat',k); go('lab'); }
+function renderFeats(){ if(!$('fGrid')) return;
+  document.querySelectorAll('.fcnt').forEach(e=>{ if(e.dataset.cnt) e.dataset.cnt=FEAT_N; else e.textContent=FEAT_N; });
+  $('fCats').innerHTML=['전체',...FEATS.map(f=>f[0])].map(c=>`<button class="${c===fCat?'on':''}" data-fcat="${c}">${c}<i>${c==='전체'?FEAT_N:FEATS.find(f=>f[0]===c)[1].length}</i></button>`).join('');
+  const card=([k,ic,t,d,tag])=>`<div class="fcard" data-feat="${k}"><div class="tg">${tag==='hot'?'<span class="hot">인기</span>':tag==='new'?'<span class="new">NEW</span>':''}<span class="free">무료</span></div><div class="ic">${ic}</div><b>${t}</b><small>${d}</small></div>`;
+  $('fGrid').innerHTML=FEATS.filter(f=>fCat==='전체'||f[0]===fCat).map(([g,l])=>(fCat==='전체'?`<div class="fgroup">${g} · ${l.length}</div>`:'')+l.map(card).join('')).join('');
+}
+function countUp(){ document.querySelectorAll('.fnum [data-cnt]').forEach(e=>{ const n=+e.dataset.cnt; if(!n||e.__done===n) return; e.__done=n; const t0=performance.now(), D=900;
+  const step=t=>{ const p=Math.min(1,(t-t0)/D); e.textContent=Math.round(n*(1-Math.pow(1-p,3))).toLocaleString(); if(p<1) requestAnimationFrame(step); }; requestAnimationFrame(step); }); }
+document.addEventListener('click',e=>{ const f=e.target.closest('[data-feat]'); if(f){ openFeat(f.dataset.feat); return; }
+  const c=e.target.closest('[data-fcat]'); if(c){ fCat=c.dataset.fcat; renderFeats(); return; }
+  const l=e.target.closest('[data-flab]'); if(l){ openFeat(l.dataset.flab); return; }
+  const fb=e.target.closest('[data-fanchor]'); if(fb){ setTimeout(()=>{ const el=$('fCatalog'); if(el) el.scrollIntoView({behavior:'smooth'}); },80); } });
+
 function renderHome(){
+  if($('heroN')) $('heroN').dataset.cnt=CX.length; renderFeats(); countUp();
   const c=course(); const done=c.filter(x=>stamped(x.id)).length;
   $('courseTitle').innerHTML=`${esc(c[0].loc.split(' ').slice(-1)[0])} 일대 <em>${c.length}곳</em> 랜선 임장`;
   const mins=c.reduce((a,x)=>a+Math.round((x.videos[0]?.sec||0)/60),0);
