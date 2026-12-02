@@ -20,7 +20,19 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install requests
+      - name: 받아 둔 원자료 불러오기
+        uses: actions/cache/restore@v4
+        with:
+          path: .rawcache
+          key: rawcache-${{ github.run_id }}
+          restore-keys: rawcache-
       - run: python build_history.py
+      - name: 받은 원자료 저장
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .rawcache
+          key: rawcache-${{ github.run_id }}-${{ github.run_attempt }}
       - run: python build_macro.py
         continue-on-error: true
       - name: 바뀐 hist 올리기
