@@ -63,24 +63,59 @@ def find_table(words, org, must, prefer=()):
     return uniq
 
 
+def _call(org, tbl, nlev, a, b):
+    params = {"method": "getList", "orgId": org, "tblId": tbl, "itmId": "ALL", "prdSe": "M",
+              "startPrdDe": a, "endPrdDe": b}
+    for k in range(1, nlev + 1):
+        params[f"objL{k}"] = "ALL"
+    return get(f"{BASE}/Param/statisticsParameterData.do", params)
+
+
+def _months(a, b):
+    out, y, m = [], int(a[:4]), int(a[4:])
+    while f"{y}{m:02d}" <= b:
+        out.append(f"{y}{m:02d}")
+        m += 1
+        if m > 12:
+            y, m = y + 1, 1
+    return out
+
+
 def fetch_table(org, tbl, start, end):
-    rows = []
-    y = int(start[:4])
-    while y <= int(end[:4]):
-        a, b = f"{y}01", min(f"{y}12", end)
-        res = get(f"{BASE}/Param/statisticsParameterData.do", {
-            "method": "getList", "orgId": org, "tblId": tbl, "itmId": "ALL", "objL1": "ALL", "objL2": "ALL",
-            "objL3": "ALL", "prdSe": "M", "startPrdDe": a, "endPrdDe": b,
-        })
-        if isinstance(res, dict):
-            print(f"  {tbl} {y}: {res}", flush=True)
-            if y < int(end[:4]):
-                y += 1
-                continue
+    """분류 단계 수를 알아낸 뒤, 4만 셀 제한에 걸리면 기간을 반으로 나눠 받습니다."""
+    probe = None
+    for m in reversed(_months(start, end)[-6:]):
+        for n in range(1, 7):
+            res = _call(org, tbl, n, m, m)
+            if isinstance(res, list) and res:
+                probe = n
+                break
+            if isinstance(res, dict) and str(res.get("err")) == "31":
+                probe = n
+                break
+        if probe:
             break
-        rows += res
-        y += 1
-        time.sleep(0.4)
+    if not probe:
+        print(f"  {tbl}: 분류 단계를 찾지 못했어요", flush=True)
+        return []
+    print(f"  {tbl}: 분류 {probe}단계", flush=True)
+    rows = []
+
+    def grab(ms):
+        res = _call(org, tbl, probe, ms[0], ms[-1])
+        if isinstance(res, list):
+            rows.extend(res)
+        elif str(res.get("err")) == "31" and len(ms) > 1:
+            h = len(ms) // 2
+            grab(ms[:h])
+            grab(ms[h:])
+        elif str(res.get("err")) != "30":  # 30: 자료 없음
+            print(f"  {tbl} {ms[0]}~{ms[-1]}: {res}", flush=True)
+        time.sleep(0.3)
+
+    ms = _months(start, end)
+    for k in range(0, len(ms), 12):
+        grab(ms[k:k + 12])
     return rows
 
 
