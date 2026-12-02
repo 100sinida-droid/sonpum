@@ -402,14 +402,17 @@ async pop(){
 async income(){
   let K; try{ K=await getJSON('/hist/kosis.json'); }catch(e){ $('labBody').innerHTML=card('소득','<div class="empty">'+esc(e.message)+'</div>'); return; }
   const I=K.inc; if(!I||!I.R){ $('labBody').innerHTML=card('소득 (근로·종합)','<div class="empty">소득 자료는 다음 자동 갱신 때 받아 와요.</div>'); return; }
-  const items=[...new Set(Object.values(I.R).flatMap(d=>Object.keys(d)))];
+  const PER='1인당 평균 총급여(만원)';
+  if(!I._per){ I._per=1; for(const d of Object.values(I.R)){ const a=d['금액 · 과세대상근로소득(총급여)']||d['금액 · 급여총계'], n=d['인원 · 과세대상근로소득(총급여)']||d['인원 · 급여총계']; if(a&&n){ const o={}; for(const y in a){ if(n[y]) o[y]=a[y]/n[y]*100; } d[PER]=o; } } }
+  const items=[...new Set(Object.values(I.R).flatMap(d=>Object.keys(d)))].sort((x,y)=>(y===PER)-(x===PER));
   const it=items.includes(LAB.iitm)?LAB.iitm:(items.find(x=>/1인당|평균/.test(x))||items[0]); LAB.iitm=it;
+  const unitOf=x=>x===PER?'만원':(/^금액/.test(x)?'백만원':(/^인원/.test(x)?'명':(I.unit||'')));
   const lastOf=o=>{ const ks=Object.keys(o||{}).sort(); return ks.length?o[ks[ks.length-1]]:null; };
   const yr=Object.keys(Object.values(I.R)[0][it]||{}).sort().pop();
   const rows=Object.keys(I.R).filter(r=>r.includes(' ')&&(LAB.sido==='전체'||r.startsWith(LAB.sido))).map(r=>({k:r,v:lastOf(I.R[r][it])})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v);
   const ser=['서울','경기','인천'].filter(r=>I.R[r]&&I.R[r][it]).map(r=>({name:r,pts:Object.entries(I.R[r][it]).sort()}));
   $('labBody').innerHTML=card('소득 · '+esc(it),`<div class="lab-row"><select class="search lab-sel" id="inItm">${items.map(x=>`<option ${x===it?'selected':''}>${esc(x)}</option>`).join('')}</select>${sidoChips()}</div>
-    ${ser.length?lines(ser,{fmt:v=>Math.round(v).toLocaleString()}):''}<span class="label" style="display:block;margin-top:10px">${esc(yr||'')} 지역별 (${esc(I.unit||'')})</span><div class="lab-tbl" style="max-height:520px">${bars(rows.map(x=>({k:x.k,v:x.v,c:'#6a5ae0'})),{fmt:v=>Math.round(v).toLocaleString()})}</div>`,
+    ${ser.length?lines(ser,{fmt:v=>Math.round(v).toLocaleString()}):''}<span class="label" style="display:block;margin-top:10px">${esc(yr||'')} 지역별 (${esc(unitOf(it))})</span><div class="lab-tbl" style="max-height:520px">${bars(rows.map(x=>({k:x.k,v:x.v,c:'#6a5ae0'})),{fmt:v=>Math.round(v).toLocaleString()})}</div>`,
     '출처: '+esc(I.table||'국세청')+'. 소득이 높은 지역일수록 비싼 집을 받쳐 줄 힘이 커요. 집값과 함께 보세요.');
   $('inItm').onchange=e=>{ LAB.iitm=e.target.value; renderLab(); }; bindSido();
 },
