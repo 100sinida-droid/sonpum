@@ -45,7 +45,7 @@ def call(svc, **params):
 def all_rows(svc, **params):
     out, page = [], 1
     while True:
-        total, rows = call(svc, pIndex=page, pSize=1000, **params)
+        total, rows = call(svc, pIndex=page, pSize=300, **params)
         if not isinstance(total, int):
             print("  응답:", str(total)[:300], flush=True)
             return out
@@ -112,12 +112,13 @@ def main():
     y = dt.date.today().year
 
     print("주간 아파트 매매가격지수 찾는 중…", flush=True)
-    for key, must in (("wsale", ["주간", "아파트", "매매가격지수"]), ("wjeon", ["주간", "아파트", "전세가격지수"])):
-        cands = [t for t in find_tables(tables, must, avoid=("규모", "연령", "변동률")) if t.get("DTACYCLE_CD", "WK") in ("WK", "")]
-        cands = cands or find_tables(tables, must)
+    wk = [t for t in tables if t.get("DTACYCLE_CD") == "WK"]
+    print("  주간 통계표:", [(t["STATBL_ID"], t["STATBL_NM"]) for t in wk][:40], flush=True)
+    for key, must in (("wsale", ["아파트", "매매가격지수"]), ("wjeon", ["아파트", "전세가격지수"])):
+        cands = find_tables(wk, must, avoid=("규모", "연령", "변동률", "중위", "평균"))
         for t in cands[:3]:
             try:
-                d, labels = series(t["STATBL_ID"], "WK", f"{y - 3}01")
+                d, labels = series(t["STATBL_ID"], "WK", str(y - 2))
             except Exception as e:  # noqa: BLE001
                 print("  실패:", e, flush=True)
                 continue
@@ -129,7 +130,7 @@ def main():
     cands = find_tables(tables, ["매입자거주지별", "아파트"]) or find_tables(tables, ["매입자거주지"])
     for t in cands[:3]:
         try:
-            d, labels = series(t["STATBL_ID"], t.get("DTACYCLE_CD") or "MM", f"{y - 6}01")
+            d, labels = series(t["STATBL_ID"], t.get("DTACYCLE_CD") or "MM", str(y - 6))
         except Exception as e:  # noqa: BLE001
             print("  실패:", e, flush=True)
             continue
