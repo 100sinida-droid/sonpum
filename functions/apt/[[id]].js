@@ -29,7 +29,8 @@ async function loadData(env, request) {
   return CACHE;
 }
 
-const SIDO = { 서울: '서울특별시', 경기: '경기도', 인천: '인천광역시' };
+const SIDO = { 서울: '서울특별시', 경기: '경기도', 인천: '인천광역시', 부산: '부산광역시', 대구: '대구광역시', 광주: '광주광역시', 대전: '대전광역시', 울산: '울산광역시', 세종: '세종특별자치시', 강원: '강원특별자치도', 충북: '충청북도', 충남: '충청남도', 전북: '전북특별자치도', 전남: '전라남도', 경북: '경상북도', 경남: '경상남도', 제주: '제주특별자치도' };
+const SIDO_ORDER = Object.keys(SIDO);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function won(v) { v = Math.round(v); const e = Math.floor(v / 10000), m = v % 10000; if (e && m) return e + '억 ' + m.toLocaleString() + '만원'; if (e) return e + '억원'; return m.toLocaleString() + '만원'; }
 const ym = m => '20' + m.slice(0, 2) + '년 ' + (+m.slice(2)) + '월';
@@ -71,12 +72,12 @@ ul.links{columns:2;padding-left:18px}ul.links li{break-inside:avoid;margin:3px 0
 function page({ title, desc, canonical, body, ld }) {
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${canonical}">
-<meta property="og:type" content="website"><meta property="og:site_name" content="손품협회"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${canonical}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="손품협회"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="https://sonpum.pages.dev/og.png"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta property="og:url" content="${canonical}">
 <meta name="robots" content="index,follow,max-snippet:-1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>${CSS}</style>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` : ''}</head>
-<body><header><a href="/">🏠 손품협회</a> <span style="opacity:.6;font-size:13px;margin-left:6px">수도권 아파트 실거래가·랜선 임장</span></header><main>${body}</main>
-<footer>실거래 자료: 국토교통부 실거래가 공개시스템 · 손품협회는 공개 자료를 정리해 보여 주는 서비스이며 투자 권유가 아닙니다.<br><a href="/apt/">수도권 아파트 단지 전체 목록</a> · <a href="/">손품협회 홈</a></footer><script>(function(){try{if(localStorage.getItem('sonpum_admin'))return;var v=localStorage.getItem('sonpum_vid');if(!v){try{v=(JSON.parse(localStorage.getItem('sonpum_v1'))||{}).vid}catch(e){}}if(!v){v=Math.random().toString(36).slice(2,10)+Date.now().toString(36)}localStorage.setItem('sonpum_vid',v);
+<body><header><a href="/">🏠 손품협회</a> <span style="opacity:.6;font-size:13px;margin-left:6px">전국 아파트 실거래가·랜선 임장</span></header><main>${body}</main>
+<footer>실거래 자료: 국토교통부 실거래가 공개시스템 · 손품협회는 공개 자료를 정리해 보여 주는 서비스이며 투자 권유가 아닙니다.<br><a href="/apt/">전국 아파트 단지 전체 목록</a> · <a href="/">손품협회 홈</a></footer><script>(function(){try{if(localStorage.getItem('sonpum_admin'))return;var v=localStorage.getItem('sonpum_vid');if(!v){try{v=(JSON.parse(localStorage.getItem('sonpum_v1'))||{}).vid}catch(e){}}if(!v){v=Math.random().toString(36).slice(2,10)+Date.now().toString(36)}localStorage.setItem('sonpum_vid',v);
 var sid=sessionStorage.getItem('sp_sid');if(!sid){sid=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);sessionStorage.setItem('sp_sid',sid)}
 var pg=decodeURIComponent(location.pathname),T=Date.now();function S(o,b){o.vid=v;o.sid=sid;var j=JSON.stringify(o);if(b&&navigator.sendBeacon){navigator.sendBeacon('/api/track',new Blob([j],{type:'application/json'}));return}fetch('/api/track',{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:j}).catch(function(){})}
 if(!sessionStorage.getItem('sp_v')){sessionStorage.setItem('sp_v','1');var r='',k='';try{if(document.referrer){var u=new URL(document.referrer);r=u.hostname.replace(/^www\./,'');if(r===location.hostname)r='';k=u.searchParams.get('query')||u.searchParams.get('q')||''}}catch(e){}
@@ -103,13 +104,13 @@ function detail(c, all, up, origin, posts = []) {
   const ld = [
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: '손품협회', item: origin + '/' },
-      { '@type': 'ListItem', position: 2, name: '수도권 아파트 목록', item: origin + '/apt/' },
+      { '@type': 'ListItem', position: 2, name: '전국 아파트 목록', item: origin + '/apt/' },
       { '@type': 'ListItem', position: 3, name: c.name, item: url }] },
     { '@context': 'https://schema.org', '@type': 'Residence', name: c.name, url,
       address: { '@type': 'PostalAddress', addressCountry: 'KR', addressRegion: SIDO[c.sido] || c.sido, addressLocality: c.loc, streetAddress: c.road || undefined } },
     { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
   ];
-  const body = `<div class="sub"><a href="/apt/">수도권 아파트</a> › ${esc(SIDO[c.sido] || c.sido)} › <a href="/apt/area/${encodeURIComponent(areaSlug(areaKey(c)))}">${esc(gu(c))}</a></div>
+  const body = `<div class="sub"><a href="/apt/">전국 아파트</a> › ${esc(SIDO[c.sido] || c.sido)} › <a href="/apt/area/${encodeURIComponent(areaSlug(areaKey(c)))}">${esc(gu(c))}</a></div>
 <h1>${esc(c.name)} 실거래가·시세</h1><div class="sub">${esc(where)}${c.road ? ' · ' + esc(c.road) : ''} · ${c.built}년 준공 · 자료 기준일 ${esc(up)}</div>
 <div class="kpi" style="margin-top:16px">
 <div><small>최근 중위 거래가 (${c.band}㎡ 안팎)</small><b>${last ? won(last.p) : '-'}</b></div>
@@ -140,7 +141,7 @@ function area(key, list, all, up, origin) {
   if (withChg[0]) faq.push([`${sh}에서 1년 동안 가장 많이 오른 아파트는?`, `대표 면적 월별 중위 거래가 기준으로 ${withChg[0].name}가 ${pct(chgOf(withChg[0]))} 변했습니다.`]);
   if (byPrice[0]) faq.push([`${sh}에서 가장 비싸게 거래되는 아파트는?`, `최근 월 중위 거래가 기준으로 ${byPrice[0].name}(${byPrice[0].band}㎡ 안팎) ${won(lastP(byPrice[0]))}입니다.`]);
   const nearAreas = [...new Set(all.filter(c => c.sido === list[0].sido).map(areaKey))].filter(k => k !== key).sort();
-  const body = `<div class="sub"><a href="/apt/">수도권 아파트</a> › ${esc(SIDO[list[0].sido] || list[0].sido)}</div>
+  const body = `<div class="sub"><a href="/apt/">전국 아파트</a> › ${esc(SIDO[list[0].sido] || list[0].sido)}</div>
 <h1>${esc(sh)} 아파트 실거래가·시세 순위</h1><div class="sub">${esc(nm)} · 단지 ${list.length}곳 · 최근 1년 매매 ${total.toLocaleString()}건 · 자료 기준일 ${esc(up)}</div>
 <div class="kpi" style="margin-top:16px">
 <div><small>거래 1위 단지</small><b style="font-size:16px">${byCnt[0] ? esc(byCnt[0].name) : '-'}</b></div>
@@ -157,23 +158,27 @@ ${nearAreas.length ? `<h2>${esc(SIDO[list[0].sido] || list[0].sido)} 다른 지�
   return page({ title: `${sh} 아파트 실거래가·시세 순위 (${ym0}) | 손품협회`, desc, canonical: url, body,
     ld: [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: '손품협회', item: origin + '/' },
-      { '@type': 'ListItem', position: 2, name: '수도권 아파트 목록', item: origin + '/apt/' },
+      { '@type': 'ListItem', position: 2, name: '전국 아파트 목록', item: origin + '/apt/' },
       { '@type': 'ListItem', position: 3, name: sh + ' 아파트', item: url }] },
       { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] });
 }
 
 function index(all, up, origin) {
-  const groups = {};
-  all.forEach(c => { const k = (SIDO[c.sido] || c.sido) + ' ' + gu(c); (groups[k] = groups[k] || []).push(c); });
-  const keys = Object.keys(groups).sort();
-  const body = `<h1>수도권 아파트 실거래가 단지 목록</h1>
-<p class="sub">서울·경기·인천에서 최근 1년 매매가 많은 아파트 ${all.length.toLocaleString()}개 단지의 실거래가와 월별 시세를 정리했습니다. 자료 기준일 ${esc(up)} (국토교통부 실거래가 공개시스템).</p>
-<p>${keys.map(k => `<a href="#${encodeURIComponent(k)}">${esc(k)}</a>`).join(' · ')}</p>
-${keys.map(k => `<h2 id="${encodeURIComponent(k)}"><a href="/apt/area/${encodeURIComponent(areaSlug(groups[k][0].sido + ' ' + gu(groups[k][0])))}" style="color:inherit">${esc(k)} 아파트 (${groups[k].length}곳) ›</a></h2><ul class="links">${groups[k].sort((a, b) => b.cnt - a.cnt).map(c => `<li><a href="/apt/${c.id}">${esc(c.name)}</a> <span class="sub">${esc(dong(c))} · ${c.built}년</span></li>`).join('')}</ul>`).join('')}`;
-  return page({ title: '수도권 아파트 실거래가 단지 목록 (서울·경기·인천 5,000곳) | 손품협회',
-    desc: `서울·경기·인천 아파트 ${all.length.toLocaleString()}개 단지의 실거래가, 월별 시세 추이, 최근 거래, 임장 영상을 지역별로 찾아보세요.`,
+  // 시·도별로 시·군·구 순위 페이지 링크와 거래 많은 단지 10곳을 보여 줍니다 (전국 단지를 한 쪽에 다 늘어놓으면 너무 무거워서)
+  const bySido = {};
+  all.forEach(c => { const sd = c.sido; const k = areaKey(c); ((bySido[sd] = bySido[sd] || {})[k] = bySido[sd][k] || []).push(c); });
+  const sidos = SIDO_ORDER.filter(s => bySido[s]).concat(Object.keys(bySido).filter(s => !SIDO_ORDER.includes(s)));
+  const body = `<h1>전국 아파트 실거래가 단지 목록</h1>
+<p class="sub">전국에서 최근 1년 매매가 많은 아파트 ${all.length.toLocaleString()}개 단지의 실거래가와 월별 시세를 정리했습니다. 자료 기준일 ${esc(up)} (국토교통부 실거래가 공개시스템).</p>
+<p>${sidos.map(s => `<a href="#${encodeURIComponent(s)}">${esc(SIDO[s] || s)}</a>`).join(' · ')}</p>
+${sidos.map(s => { const areas = Object.keys(bySido[s]).sort(); const list = Object.values(bySido[s]).flat().sort((a, b) => b.cnt - a.cnt);
+  return `<h2 id="${encodeURIComponent(s)}">${esc(SIDO[s] || s)} 아파트 (${list.length.toLocaleString()}곳)</h2>
+<p>${areas.map(k => `<a href="/apt/area/${encodeURIComponent(areaSlug(k))}">${esc(shortArea(k))} (${bySido[s][k].length})</a>`).join(' · ')}</p>
+<ul class="links">${list.slice(0, 10).map(c => `<li><a href="/apt/${c.id}">${esc(c.name)}</a> <small>${esc(gu(c))} · 최근 1년 ${c.cnt}건</small></li>`).join('')}</ul>`; }).join('')}`;
+  return page({ title: `전국 아파트 실거래가 단지 목록 (${all.length.toLocaleString()}곳) | 손품협회`,
+    desc: `서울·경기·인천·부산·대구·광주·대전·울산·세종 등 전국 아파트 ${all.length.toLocaleString()}개 단지의 실거래가, 월별 시세 추이, 최근 거래, 임장 영상을 지역별로 찾아보세요.`,
     canonical: origin + '/apt/', body,
-    ld: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: '수도권 아파트 실거래가 단지 목록', url: origin + '/apt/' } });
+    ld: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: '전국 아파트 실거래가 단지 목록', url: origin + '/apt/' } });
 }
 
 export async function onRequest({ request, env, params }) {
