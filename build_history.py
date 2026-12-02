@@ -91,29 +91,39 @@ def rows_of(text, need):
 
 
 def get_rows(sess, code, name, frm, to, kind, need):
-    """분기 단위로 나눠 받고, 머리글이 없거나 끊긴 응답은 다시 받습니다."""
+    """한 달씩 받고, 끊긴 응답으로 건수가 이상하게 적은 달은 다시 받아 많은 쪽을 씁니다."""
     d0, d1 = dt.date.fromisoformat(frm), dt.date.fromisoformat(to)
-    out = []
-    cur = d0
+    spans, cur = [], d0
     while cur <= d1:
-        qm = ((cur.month - 1) // 3 + 1) * 3
-        end = (dt.date(cur.year + (qm == 12), qm % 12 + 1, 1) - dt.timedelta(days=1))
-        end = min(end, d1)
+        end = min(dt.date(cur.year + (cur.month == 12), cur.month % 12 + 1, 1) - dt.timedelta(days=1), d1)
+        spans.append((cur, end))
+        cur = end + dt.timedelta(days=1)
+
+    def once(a, b):
         for attempt in range(5):
             try:
-                text = fetch_csv(sess, code, name, cur.isoformat(), end.isoformat(), kind)
+                text = fetch_csv(sess, code, name, a.isoformat(), b.isoformat(), kind)
                 if not text.rstrip().endswith('"'):
                     raise RuntimeError("응답이 중간에 끊김")
-                out += rows_of(text, need)
-                break
+                return rows_of(text, need)
             except Exception as e:  # noqa: BLE001
-                print(f"  {name} {cur}~{end} 다시 받기 {attempt + 1}/5: {e}", flush=True)
+                print(f"  {name} {a}~{b} 다시 받기 {attempt + 1}/5: {e}", flush=True)
                 time.sleep(20)
-        else:
-            raise RuntimeError(f"{name} {cur}~{end} 자료를 받지 못했습니다")
-        cur = end + dt.timedelta(days=1)
-    return out
+        raise RuntimeError(f"{name} {a}~{b} 자료를 받지 못했습니다")
 
+    got = [once(a, b) for a, b in spans]
+    full = [len(g) for (a, b), g in zip(spans, got) if (b - a).days >= 27]
+    if full:
+        mid = sorted(full)[len(full) // 2]
+        for k, ((a, b), g) in enumerate(zip(spans, got)):
+            if (b - a).days >= 27 and len(g) < mid * 0.55 and b < dt.date.today() - dt.timedelta(days=45):
+                for _ in range(2):
+                    again = once(a, b)
+                    print(f"  {name} {a:%Y-%m} 건수 확인: {len(g)} → {len(again)}", flush=True)
+                    if len(again) > len(g):
+                        g = again
+                got[k] = g
+    return [r for g in got for r in g]
 
 def num(s):
     try:
