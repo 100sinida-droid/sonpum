@@ -16,6 +16,7 @@ jobs:
       TZ: Asia/Seoul
       DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
       KOSIS_KEY: ${{ secrets.KOSIS_KEY }}
+      ECOS_KEY: ${{ secrets.ECOS_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
