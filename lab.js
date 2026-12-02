@@ -161,6 +161,7 @@ function regionCenters(){ const g={}; CX.forEach(c=>{ if(!c.geo) return; const k
 
 /* ── 화면 틀 ── */
 window.renderLab=async function(){
+  if(window.__LABTAB){ LAB.tab=window.__LABTAB; window.__LABTAB=null; }
   const box=$('lab'); if(!box) return;
   const tabs=BUNDLES.map(([b,ts])=>`<div class="lab-bundle"><span>${b}</span><div class="chips">${ts.map(([k,t])=>`<button class="chip ${k===LAB.tab?'on':''}" data-lt="${k}">${t}</button>`).join('')}</div></div>`).join('');
   box.innerHTML=`<div class="card"><div class="lab-head"><div><div class="sec-title" style="margin:0"><span class="bar"></span>손품 분석실</div><small style="color:var(--sub)">국토교통부 실거래가 2015년~ <span id="labScope">전국</span> 아파트 매매·전세 <span id="labUp"></span></small><div><span class="lab-free">💎 유료 분석 사이트급 화면 <b>${BUNDLES.reduce((a,b)=>a+b[1].length,0)}개</b> · 전부 무료 · 가입 없음</span></div></div></div>${tabs}</div><div id="labBody"><div class="empty" style="padding:40px">분석 자료를 불러오는 중…</div></div>`;
