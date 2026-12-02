@@ -74,12 +74,45 @@ def region(full):
     return sd + (" " + " ".join(rest[:2]) if rest else "")
 
 
-def series(tbl, cyc, start, item_pat=None):
-    rows = all_rows("SttsApiTblData.do", STATBL_ID=tbl, DTACYCLE_CD=cyc, START_WRTTIME=start)
+def probe(tbl, cyc):
+    """작은 요청으로 시점 표기 방식을 알아냅니다."""
+    for params in ({}, {"START_WRTTIME": str(dt.date.today().year)}):
+        try:
+            total, rows = call("SttsApiTblData.do", STATBL_ID=tbl, DTACYCLE_CD=cyc, pIndex=1, pSize=5, **params)
+        except Exception as e:  # noqa: BLE001
+            print(f"  탐색 실패 {params}: {e}", flush=True)
+            continue
+        print(f"  탐색 {tbl} {params}: 총 {total}건 · 예시 {rows[:2]}", flush=True)
+        if rows:
+            return rows
+    return []
+
+
+def periods(cyc, years):
+    y = dt.date.today().year
+    if cyc == "WK":
+        return [(f"{yy}{a:02d}", f"{yy}{b:02d}") for yy in range(y - years + 1, y + 1) for a, b in ((1, 13), (14, 26), (27, 39), (40, 53))]
+    if cyc == "MM":
+        return [(f"{yy}01", f"{yy}12") for yy in range(y - years + 1, y + 1)]
+    return [(str(y - years), str(y))]
+
+
+def series(tbl, cyc, years, item_pat=None):
+    probe(tbl, cyc)
+    rows = []
+    for a, b in periods(cyc, years):
+        try:
+            got = all_rows("SttsApiTblData.do", STATBL_ID=tbl, DTACYCLE_CD=cyc, START_WRTTIME=a, END_WRTTIME=b)
+        except Exception as e:  # noqa: BLE001
+            print(f"  {tbl} {a}~{b} 실패: {e}", flush=True)
+            continue
+        rows += got
+        time.sleep(0.5)
     if rows:
         print(f"  {tbl}: {len(rows)}행 · 예시 {rows[0]}", flush=True)
     data = defaultdict(lambda: defaultdict(dict))
     items = set()
+    labels = {}
     for r in rows:
         reg = region(r.get("CLS_FULLNM") or r.get("CLS_NM"))
         if not reg:
@@ -89,14 +122,12 @@ def series(tbl, cyc, start, item_pat=None):
         if item_pat and not re.search(item_pat, itm):
             continue
         t = str(r.get("WRTTIME_IDTFR_ID") or r.get("WRTTIME_DESC"))
+        labels[t] = r.get("WRTTIME_DESC", "")
         try:
             data[reg][itm][t] = float(str(r.get("DTA_VAL", "")).replace(",", ""))
         except ValueError:
             pass
-    print(f"  {tbl} 항목: {sorted(items)[:20]}", flush=True)
-    labels = {}
-    for r in rows:
-        labels[str(r.get("WRTTIME_IDTFR_ID") or r.get("WRTTIME_DESC"))] = r.get("WRTTIME_DESC", "")
+    print(f"  {tbl} 항목: {sorted(items)[:20]} · 지역 {len(data)}곳", flush=True)
     return {reg: {k: dict(sorted(v.items())) for k, v in d.items()} for reg, d in data.items()}, labels
 
 
@@ -114,11 +145,11 @@ def main():
     print("주간 아파트 매매가격지수 찾는 중…", flush=True)
     wk = [t for t in tables if t.get("DTACYCLE_CD") == "WK"]
     print("  주간 통계표:", [(t["STATBL_ID"], t["STATBL_NM"]) for t in wk][:40], flush=True)
-    for key, must in (("wsale", ["아파트", "매매가격지수"]), ("wjeon", ["아파트", "전세가격지수"])):
+    for key, must in (("wsale", ["매매가격지수"]), ("wjeon", ["전세가격지수"]), ("wsd", ["매매수급"])):
         cands = find_tables(wk, must, avoid=("규모", "연령", "변동률", "중위", "평균"))
         for t in cands[:3]:
             try:
-                d, labels = series(t["STATBL_ID"], "WK", str(y - 2))
+                d, labels = series(t["STATBL_ID"], "WK", 3)
             except Exception as e:  # noqa: BLE001
                 print("  실패:", e, flush=True)
                 continue
@@ -127,10 +158,10 @@ def main():
                 break
 
     print("매입자거주지별 아파트 매매거래 찾는 중…", flush=True)
-    cands = find_tables(tables, ["매입자거주지별", "아파트"]) or find_tables(tables, ["매입자거주지"])
+    cands = find_tables(tables, ["(월) 매입자거주지별 아파트매매"]) or find_tables(tables, ["매입자거주지별", "아파트"])
     for t in cands[:3]:
         try:
-            d, labels = series(t["STATBL_ID"], t.get("DTACYCLE_CD") or "MM", str(y - 6))
+            d, labels = series(t["STATBL_ID"], t.get("DTACYCLE_CD") or "MM", 7)
         except Exception as e:  # noqa: BLE001
             print("  실패:", e, flush=True)
             continue
