@@ -19,6 +19,8 @@ import requests
 KEY = os.environ.get("REB_KEY", "").strip()
 BASE = "https://www.reb.or.kr/r-one/openapi"
 OUT = "hist/reb.json"
+START = time.time()
+BUDGET = 125 * 60   # 깃허브 작업 시간 안에 끝내고 저장하려고 여기까지만 받습니다 (나머지는 다음 실행에서 이어 받음)
 from regions import FULL_ALIASES, ORDER
 
 SIDO = dict(FULL_ALIASES)
@@ -118,7 +120,10 @@ def series(tbl, cyc, years, item_pat=None, have=None):
     plist = [p for p in plist if p not in have] + [p for p in plist if p in have][-4:]
     print(f"  {tbl}: 받을 시점 {len(plist)}개", flush=True)
     fails = 0
-    for p in sorted(set(plist)):
+    for p in sorted(set(plist), reverse=True):   # 최근 주부터 받습니다
+        if time.time() - START > BUDGET:
+            print(f"  {tbl}: 시간이 다 돼서 여기까지 저장하고 나머지는 다음에 받아요", flush=True)
+            break
         try:
             got = all_rows("SttsApiTblData.do", STATBL_ID=tbl, DTACYCLE_CD=cyc, WRTTIME_IDTFR_ID=p)
         except Exception as e:  # noqa: BLE001
@@ -171,45 +176,63 @@ def main():
     if tables:
         print("  예시:", tables[0], flush=True)
     prev = json.load(open(OUT, encoding="utf-8")) if os.path.exists(OUT) else {}
+    # 전국으로 넓히기 전(수도권만) 자료는 버리고 처음부터 받습니다 — 판 표시 v=2
+    for k in ("wsale", "wjeon", "wsd", "buyer"):
+        if prev.get(k) and prev[k].get("v") != 2:
+            prev[k] = {"R": {}, "labels": {}, "old": prev[k]}
     out = {"updated": dt.date.today().isoformat(), "source": "한국부동산원 R-ONE 부동산통계정보"}
     for k in ("wsale", "wjeon", "wsd", "buyer"):
         if prev.get(k):
-            out[k] = prev[k]
+            # 새로 받는 동안에도 화면이 비지 않게 예전 자료를 그대로 둡니다
+            out[k] = prev[k].get("old") or prev[k]
     # 전국으로 넓히기 전 자료(수도권만)는 처음부터 다시 받습니다
-    have = lambda k: ({t for d in (prev.get(k) or {}).get("R", {}).values() for s in d.values() for t in s}
-                      if "부산" in (prev.get(k) or {}).get("R", {}) else set())
+    have = lambda k: {t for d in (prev.get(k) or {}).get("R", {}).values() for s in d.values() for t in s}
     y = dt.date.today().year
 
-    print("주간 아파트 매매가격지수 찾는 중…", flush=True)
-    wk = [t for t in tables if t.get("DTACYCLE_CD") == "WK"]
-    print("  주간 통계표:", [(t["STATBL_ID"], t["STATBL_NM"]) for t in wk][:40], flush=True)
-    for key, must in (("wsale", ["매매가격지수"]), ("wjeon", ["전세가격지수"]), ("wsd", ["매매수급"])):
-        cands = find_tables(wk, must, avoid=("규모", "연령", "변동률", "중위", "평균"))
+    def do_weekly():
+        print("주간 아파트 매매가격지수 찾는 중…", flush=True)
+        wk = [t for t in tables if t.get("DTACYCLE_CD") == "WK"]
+        print("  주간 통계표:", [(t["STATBL_ID"], t["STATBL_NM"]) for t in wk][:40], flush=True)
+        for key, must in (("wsale", ["매매가격지수"]), ("wjeon", ["전세가격지수"]), ("wsd", ["매매수급"])):
+            cands = find_tables(wk, must, avoid=("규모", "연령", "변동률", "중위", "평균"))
+            for t in cands[:3]:
+                try:
+                    d, labels = series(t["STATBL_ID"], "WK", 2, have=have(key))
+                except Exception as e:  # noqa: BLE001
+                    print("  실패:", e, flush=True)
+                    continue
+                if d:
+                    out[key] = merge({k2: v2 for k2, v2 in (prev.get(key) or {}).items() if k2 != "old"}, d, labels)
+                    out[key]["table"] = t.get("STATBL_NM")
+                    out[key]["v"] = 2
+                    save(out)
+                    break
+
+
+    def do_buyer():
+        print("매입자거주지별 아파트 매매거래 찾는 중…", flush=True)
+        cands = find_tables(tables, ["(월) 매입자거주지별 아파트매매"]) or find_tables(tables, ["매입자거주지별", "아파트"])
         for t in cands[:3]:
             try:
-                d, labels = series(t["STATBL_ID"], "WK", 2, have=have(key))
+                d, labels = series(t["STATBL_ID"], t.get("DTACYCLE_CD") or "MM", 6, have=have("buyer"))
             except Exception as e:  # noqa: BLE001
                 print("  실패:", e, flush=True)
                 continue
             if d:
-                out[key] = merge(prev.get(key), d, labels)
-                out[key]["table"] = t.get("STATBL_NM")
+                out["buyer"] = merge({k2: v2 for k2, v2 in (prev.get("buyer") or {}).items() if k2 != "old"}, d, labels)
+                out["buyer"]["table"] = t.get("STATBL_NM")
+                out["buyer"]["v"] = 2
                 save(out)
                 break
 
-    print("매입자거주지별 아파트 매매거래 찾는 중…", flush=True)
-    cands = find_tables(tables, ["(월) 매입자거주지별 아파트매매"]) or find_tables(tables, ["매입자거주지별", "아파트"])
-    for t in cands[:3]:
-        try:
-            d, labels = series(t["STATBL_ID"], t.get("DTACYCLE_CD") or "MM", 6, have=have("buyer"))
-        except Exception as e:  # noqa: BLE001
-            print("  실패:", e, flush=True)
-            continue
-        if d:
-            out["buyer"] = merge(prev.get("buyer"), d, labels)
-            out["buyer"]["table"] = t.get("STATBL_NM")
-            save(out)
-            break
+
+    # 외지인 거래를 아직 못 받았으면 먼저 받습니다 (주간 지수 세 개가 오래 걸려서 뒤로 밀리면 못 받는 일이 생겨서)
+    if not (prev.get("buyer") or {}).get("R") and not ((prev.get("buyer") or {}).get("old") or {}).get("R"):
+        do_buyer()
+        do_weekly()
+    else:
+        do_weekly()
+        do_buyer()
 
     if len(out) <= 2:
         print("R-ONE 에서 받은 자료가 없어요.")
