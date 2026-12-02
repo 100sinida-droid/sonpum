@@ -55,11 +55,49 @@ def fetch(area):
     return rows
 
 
+def known_regions():
+    """data.js 단지 목록에서 실제 시·군·구 이름을 모읍니다."""
+    try:
+        src = open("data.js", encoding="utf-8").read()
+        lines = re.search(r"complexes: `(.*?)`", src, re.S).group(1).strip().split("\n")
+    except Exception:  # noqa: BLE001
+        return set()
+    out = set()
+    for line in lines:
+        c = line.split("|")
+        gu = [x for x in c[2].split() if re.search(r"[시군구]$", x) and not re.search(r"\d가$", x)]
+        if gu:
+            out.add(c[1] + " " + " ".join(gu))
+    return out
+
+
+KNOWN = set()
+
+
 def gu_of(addr, sido):
-    w = (addr or "").split()
-    gu = [x for x in w[1:4] if re.search(r"[시군구]$", x) and not re.search(r"\d가$", x)]
-    # 경기 수원시 장안구처럼 두 단계까지
-    return sido + " " + " ".join(gu[:2]) if gu else None
+    toks = [re.sub(r"\(.*", "", t) for t in (addr or "").split()[1:6]]
+    toks = [t for t in toks if t]
+    admin = lambda t: re.search(r"[시군구]$", t) and not t.endswith("지구") and not re.search(r"\d", t)
+    for k, t in enumerate(toks):
+        if admin(t):
+            c1 = f"{sido} {t}"
+            if k + 1 < len(toks) and admin(toks[k + 1]) and toks[k + 1].endswith("구"):
+                c2 = f"{c1} {toks[k + 1]}"
+                if c2 in KNOWN or not KNOWN:
+                    return c2
+            if c1 in KNOWN:
+                return c1
+            subs = sorted(r for r in KNOWN if r.startswith(c1 + " "))
+            if subs:
+                return c1  # 구가 있는 시인데 구를 못 찾은 경우 시 단위로
+            if not KNOWN:
+                return c1
+        if t.endswith("구") and not t.endswith("지구"):  # 고양덕양구 → 고양시 덕양구
+            for cut in range(1, len(t) - 1):
+                c = f"{sido} {t[:cut]}시 {t[cut:]}"
+                if c in KNOWN:
+                    return c
+    return None
 
 
 def ym_ok(s):
@@ -71,6 +109,7 @@ def main():
     if not KEY:
         print("DATA_GO_KR_KEY 가 없어 입주·분양 데이터를 건너뜁니다.")
         return
+    KNOWN.update(known_regions())
     today = dt.date.today()
     this_ym = today.strftime("%Y%m")
     mv = defaultdict(lambda: defaultdict(int))     # 지역 -> 입주예정월 -> 세대
