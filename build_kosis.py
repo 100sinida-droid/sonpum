@@ -150,7 +150,7 @@ def regions_in_order(rows, ncls):
         prd = r.get("PRD_DE")
         reg = None
         sd = next((SIDO[n] for n in nms if n in SIDO), None)
-        gu = next((n for n in nms if n not in SIDO and re.search(r"[시군구]$", n) and n not in ("계", "합계")), None)
+        gu = next((n for n in nms if n not in SIDO and re.search(r"[시군구]$", n) and not n.endswith("인구") and n not in ("계", "합계")), None)
         if sd and not gu:
             cur[prd], city[prd] = sd, None
             reg = sd

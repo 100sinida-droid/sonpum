@@ -537,7 +537,7 @@ async macro(){
   if(!m||!m.series){ $('labBody').innerHTML=card('시장·경제지표','<div class="empty">금리·환율·물가 지표를 받아 오는 중이에요. 미분양·인구이동, 입주·분양, 소득은 옆 탭에서 볼 수 있어요.</div>'); return; }
   LAB.mper=LAB.mper||120; const cut=(()=>{ const t=new Date(); t.setMonth(t.getMonth()-LAB.mper); return String(t.getFullYear())+String(t.getMonth()+1).padStart(2,'0'); })();
   const pick=s=>s.pts.filter(p=>p[0]>=cut);
-  const kr=m.series.find(s=>s.id==='IRSTCB01KRM156N'), us=m.series.find(s=>s.id==='FEDFUNDS');
+  const kr=m.series.find(s=>s.id==='IRSTCB01KRM156N')||m.series.find(s=>s.id==='K_RATE'), us=m.series.find(s=>s.id==='FEDFUNDS');
   const head=card('시장·경제지표',`<div class="chips">${[[36,'3년'],[60,'5년'],[120,'10년'],[999,'전체']].map(([v,t])=>`<button class="chip ${v===LAB.mper?'on':''}" data-mp="${v}">${t}</button>`).join('')}</div>`+
     (kr&&us?`<div class="mt">${lines([{name:'한국 기준금리',pts:pick(kr)},{name:'미국 기준금리',pts:pick(us)}],{xl:ymL,fmt:v=>v.toFixed(2)+'%',legend:true})}</div>`:''),'한미 기준금리를 한 그래프에 겹쳐 그렸어요. 아래는 지표별 그래프예요.');
   setTimeout(()=>document.querySelectorAll('[data-mp]').forEach(b=>b.onclick=()=>{ LAB.mper=+b.dataset.mp; renderLab(); }),0);
@@ -1018,7 +1018,7 @@ async macro(){
   if(!m||!m.series){ $('labBody').innerHTML=card('경제지표','<div class="empty">금리·환율·물가 지표를 받아 오는 중이에요. 매일 새벽에 새로 받아 와요.</div>'); return; }
   LAB.mper=LAB.mper||120; LAB.mg=LAB.mg||'kr'; const cut=(()=>{ const t=new Date(); t.setMonth(t.getMonth()-LAB.mper); return String(t.getFullYear())+String(t.getMonth()+1).padStart(2,'0'); })();
   const pick=s=>s.pts.filter(p=>p[0]>=cut); const grp=s=>s.g||((/^(DGS10|CPIAUCSL|SP500|DTWEXBGS|DCOILWTICO|CSUSHPINSA)$/.test(s.id))?'global':'kr');
-  const kr=m.series.find(s=>s.id==='IRSTCB01KRM156N'), us=m.series.find(s=>s.id==='FEDFUNDS');
+  const kr=m.series.find(s=>s.id==='IRSTCB01KRM156N')||m.series.find(s=>s.id==='K_RATE'), us=m.series.find(s=>s.id==='FEDFUNDS');
   const list=m.series.filter(s=>grp(s)===LAB.mg||(LAB.mg==='global'&&s.id==='FEDFUNDS'));
   $('labBody').innerHTML=card('경제지표',`<div class="lab-row"><div class="chips"><button class="chip ${LAB.mg==='kr'?'on':''}" data-mg="kr">한국 경제지표</button><button class="chip ${LAB.mg==='global'?'on':''}" data-mg="global">글로벌 경제지표</button></div><div class="chips">${[[36,'3년'],[60,'5년'],[120,'10년'],[999,'전체']].map(([v,t])=>`<button class="chip ${v===LAB.mper?'on':''}" data-mp="${v}">${t}</button>`).join('')}</div></div>`+
     (kr&&us?`<div class="mt">${lines([{name:'한국 기준금리',pts:pick(kr)},{name:'미국 기준금리',pts:pick(us)}],{xl:ymL,fmt:v=>v.toFixed(2)+'%',legend:true})}</div>`:''),'한미 기준금리를 한 그래프에 겹쳐 그렸어요. 아래는 지표별 그래프예요.')+

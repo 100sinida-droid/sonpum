@@ -97,7 +97,7 @@ def regional(rows, ncls=3):
                 reg = "전국"
             else:
                 continue
-        others = [n for n in nms if n and n not in K.SIDO and not re.search(r"[시군구]$", n) and n not in ("전국", "계", "합계", "전체")]
+        others = [n for n in nms if n and n not in K.SIDO and (not re.search(r"[시군구]$", n) or n.endswith("인구")) and n not in ("전국", "계", "합계", "전체")]
         itm = " · ".join([r.get("ITM_NM", "").strip()] + others[:1]).strip(" ·")
         try:
             v = float(str(r.get("DT", "")).replace(",", ""))
