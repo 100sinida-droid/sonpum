@@ -13,6 +13,7 @@ CSV를 해마다 나눠 받아 분석 화면용 파일을 만듭니다.
 실행: pip install requests
       python build_history.py            # 전체 다시 만들기
 """
+import gzip
 import datetime as dt
 import json
 import os
@@ -34,7 +35,26 @@ OUT = "hist"
 
 
 # ── 내려받기 ─────────────────────────────────────────────
+CACHE = ".rawcache"
+
+
+def refresh(sess):
+    for attempt in range(5):
+        try:
+            sess.get(f"{BASE}/pt/xls/xls.do?mobileAt=", timeout=60)
+            return
+        except Exception as e:  # noqa: BLE001
+            print(f"  국토부 사이트 연결 재시도 {attempt + 1}/5: {e}", flush=True)
+            time.sleep(30)
+
+
 def fetch_csv(sess, code, name, frm, to, kind):
+    """국토부 CSV 한 덩어리. 지난 달 자료는 .rawcache 에 저장해 두고 다시 쓰지 않습니다."""
+    old = dt.date.fromisoformat(to) < dt.date.today() - dt.timedelta(days=120)
+    cf = os.path.join(CACHE, f"{kind}_{code}_{frm}_{to}.csv.gz")
+    if old and os.path.exists(cf):
+        with gzip.open(cf, "rt", encoding="utf-8") as f:
+            return f.read()
     data = [
         ("srhThingNo", "A"), ("srhDelngSecd", kind), ("srhAddrGbn", "1"), ("srhLfstsSecd", "1"),
         ("sidoNm", name), ("sggNm", "전체"), ("emdNm", "전체"), ("loadNm", ""), ("areaNm", "전체"),
@@ -43,21 +63,36 @@ def fetch_csv(sess, code, name, frm, to, kind):
         ("srhSggCd", ""), ("srhEmdCd", ""), ("srhRoadNm", ""), ("srhLoadCd", ""), ("srhHsmpCd", ""),
         ("srhArea", ""), ("srhFromAmount", ""), ("srhToAmount", ""),
     ]
-    for attempt in range(4):
+    waits = [20, 40, 90, 180, 300, 300, 300, 300]
+    for attempt, w in enumerate(waits):
         try:
+            time.sleep(2)  # 국토부 서버에 부담을 덜 주도록 천천히
             r = sess.post(f"{BASE}/pt/xls/ptXlsCSVDown.do", data=data, timeout=600)
             r.raise_for_status()
+            text = None
             for enc in ("euc-kr", "cp949", "utf-8"):
                 try:
-                    text = r.content.decode(enc)
+                    t = r.content.decode(enc)
                 except UnicodeDecodeError:
                     continue
-                if "시군구" in text:
-                    return text
-            raise RuntimeError("CSV 형식을 읽지 못함")
+                if "시군구" in t:
+                    text = t
+                    break
+            if text is None:
+                snip = r.content[:200].decode("utf-8", "replace").replace("\n", " ")
+                raise RuntimeError(f"CSV 형식을 읽지 못함 ({len(r.content)}바이트: {snip[:120]})")
+            if not text.rstrip().endswith('"'):
+                raise RuntimeError("응답이 중간에 끊김")
+            if old:
+                os.makedirs(CACHE, exist_ok=True)
+                with gzip.open(cf, "wt", encoding="utf-8") as f:
+                    f.write(text)
+            return text
         except Exception as e:  # noqa: BLE001
-            print(f"  {name} {frm}~{to} 재시도 {attempt + 1}/4: {e}", flush=True)
-            time.sleep(15)
+            print(f"  {name} {frm}~{to} 재시도 {attempt + 1}/{len(waits)}: {e}", flush=True)
+            time.sleep(w)
+            sess.cookies.clear()
+            refresh(sess)
     raise RuntimeError(f"{name} {frm}~{to} 자료를 받지 못했습니다")
 
 
@@ -91,38 +126,26 @@ def rows_of(text, need):
 
 
 def get_rows(sess, code, name, frm, to, kind, need):
-    """한 달씩 받고, 끊긴 응답으로 건수가 이상하게 적은 달은 다시 받아 많은 쪽을 씁니다."""
+    """한 달씩 받고, 건수가 이상하게 적은 달은 한 번 더 받아 많은 쪽을 씁니다."""
     d0, d1 = dt.date.fromisoformat(frm), dt.date.fromisoformat(to)
     spans, cur = [], d0
     while cur <= d1:
         end = min(dt.date(cur.year + (cur.month == 12), cur.month % 12 + 1, 1) - dt.timedelta(days=1), d1)
         spans.append((cur, end))
         cur = end + dt.timedelta(days=1)
-
-    def once(a, b):
-        for attempt in range(5):
-            try:
-                text = fetch_csv(sess, code, name, a.isoformat(), b.isoformat(), kind)
-                if not text.rstrip().endswith('"'):
-                    raise RuntimeError("응답이 중간에 끊김")
-                return rows_of(text, need)
-            except Exception as e:  # noqa: BLE001
-                print(f"  {name} {a}~{b} 다시 받기 {attempt + 1}/5: {e}", flush=True)
-                time.sleep(20)
-        raise RuntimeError(f"{name} {a}~{b} 자료를 받지 못했습니다")
-
-    got = [once(a, b) for a, b in spans]
+    got = [rows_of(fetch_csv(sess, code, name, a.isoformat(), b.isoformat(), kind), need) for a, b in spans]
     full = [len(g) for (a, b), g in zip(spans, got) if (b - a).days >= 27]
     if full:
         mid = sorted(full)[len(full) // 2]
         for k, ((a, b), g) in enumerate(zip(spans, got)):
-            if (b - a).days >= 27 and len(g) < mid * 0.55 and b < dt.date.today() - dt.timedelta(days=45):
-                for _ in range(2):
-                    again = once(a, b)
-                    print(f"  {name} {a:%Y-%m} 건수 확인: {len(g)} → {len(again)}", flush=True)
-                    if len(again) > len(g):
-                        g = again
-                got[k] = g
+            if (b - a).days >= 27 and len(g) < mid * 0.35 and b < dt.date.today() - dt.timedelta(days=45):
+                cf = os.path.join(CACHE, f"{kind}_{code}_{a.isoformat()}_{b.isoformat()}.csv.gz")
+                if os.path.exists(cf):
+                    os.remove(cf)
+                again = rows_of(fetch_csv(sess, code, name, a.isoformat(), b.isoformat(), kind), need)
+                print(f"  {name} {a:%Y-%m} 건수 확인: {len(g)} → {len(again)}", flush=True)
+                if len(again) > len(g):
+                    got[k] = again
     return [r for g in got for r in g]
 
 def num(s):
@@ -171,13 +194,7 @@ def main():
     today = dt.date.today()
     sess = requests.Session()
     sess.headers["User-Agent"] = "Mozilla/5.0 (sonpum history builder)"
-    for attempt in range(5):
-        try:
-            sess.get(f"{BASE}/pt/xls/xls.do?mobileAt=", timeout=60)
-            break
-        except Exception as e:  # noqa: BLE001
-            print(f"  국토부 사이트 연결 재시도 {attempt + 1}/5: {e}", flush=True)
-            time.sleep(30)
+    refresh(sess)
 
     # 모으는 곳
     reg_n = defaultdict(lambda: defaultdict(int))                     # region -> ym -> 건수
