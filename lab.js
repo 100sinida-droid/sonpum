@@ -7,9 +7,9 @@ const BUNDLES=[
   ['아파트분석',[['peak','최고가 대비'],['leader','대장 아파트'],['pop','인구·대장시세'],['tier','급지표'],['cmp','관심단지 비교']]],
   ['지역분석·비교',[['index','가격지수'],['volume','거래량 증감'],['rcmp','지역 비교'],['agesize','년식·평형 흐름']]],
   ['전세',[['jr','전세가율'],['jtrend','매매·전세 추이'],['gap','갭 작은 단지']]],
-  ['흐름·기술적분석',[['flow','흐름분석'],['lead','선도지수'],['tech','기술적분석'],['cxtech','단지 기술분석'],['dmap','데이터맵']]],
+  ['흐름·기술적분석',[['flow','흐름분석'],['weekly','주간 증감·랭킹'],['lead','선도지수'],['tech','기술적분석'],['cxtech','단지 기술분석'],['dmap','데이터맵']]],
   ['연구소',[['corr','상승률·상관관계'],['honey','벌집순환모형'],['season','거래 성수기']]],
-  ['시장·경제지표',[['supply','입주·분양'],['unsold','미분양·인구이동'],['income','소득'],['macro','시장 지표']]],
+  ['시장·경제지표',[['supply','입주·분양'],['unsold','미분양·인구이동'],['buyer','외지인 거래'],['income','소득'],['macro','시장 지표']]],
 ];
 const COLORS=['#e8364a','#6a5ae0','#14a46c','#d98a00','#2f8fd6','#ff7a45'];
 const pct=v=>(v>=0?'+':'')+v.toFixed(1)+'%';
@@ -103,7 +103,7 @@ window.renderLab=async function(){
   box.innerHTML=`<div class="card"><div class="lab-head"><div><div class="sec-title" style="margin:0"><span class="bar"></span>손품 분석실</div><small style="color:var(--sub)">국토교통부 실거래가 2015년~ 서울·경기·인천 아파트 매매·전세 <span id="labUp"></span></small></div></div>${tabs}</div><div id="labBody"><div class="empty" style="padding:40px">분석 자료를 불러오는 중…</div></div>`;
   box.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>{ LAB.tab=b.dataset.lt; track('lab',LAB.tab); renderLab(); });
   if(location.protocol==='file:'){ $('labBody').innerHTML='<div class="card mt"><div class="empty">분석실은 사이트를 올린 뒤(https 주소)에서 열려요.</div></div>'; return; }
-  const free=['supply','unsold','income','macro'].includes(LAB.tab); try{ await loadBase(); }catch(e){ if(free){ try{ await VIEWS[LAB.tab](); }catch(e2){ console.error(e2); } return; } $('labBody').innerHTML=`<div class="card mt"><div class="empty">${esc(e.message)}<br><small>그동안 시장·경제지표의 입주·분양, 미분양·인구이동, 시장 지표는 바로 볼 수 있어요.</small></div></div>`; return; }
+  const free=['supply','unsold','income','macro','weekly','buyer'].includes(LAB.tab); try{ await loadBase(); }catch(e){ if(free){ try{ await VIEWS[LAB.tab](); }catch(e2){ console.error(e2); } return; } $('labBody').innerHTML=`<div class="card mt"><div class="empty">${esc(e.message)}<br><small>그동안 시장·경제지표의 입주·분양, 미분양·인구이동, 시장 지표는 바로 볼 수 있어요.</small></div></div>`; return; }
   $('labUp').textContent='· 자료 기준 '+RJ.updated;
   try{ await (VIEWS[LAB.tab]||VIEWS.peak)(); }catch(e){ console.error(e); $('labBody').innerHTML=`<div class="card mt"><div class="empty">화면을 그리다 문제가 생겼어요: ${esc(e.message)}</div></div>`; }
 };
@@ -412,6 +412,57 @@ async income(){
     ${ser.length?lines(ser,{fmt:v=>Math.round(v).toLocaleString()}):''}<span class="label" style="display:block;margin-top:10px">${esc(yr||'')} 지역별 (${esc(I.unit||'')})</span><div class="lab-tbl" style="max-height:520px">${bars(rows.map(x=>({k:x.k,v:x.v,c:'#6a5ae0'})),{fmt:v=>Math.round(v).toLocaleString()})}</div>`,
     '출처: '+esc(I.table||'국세청')+'. 소득이 높은 지역일수록 비싼 집을 받쳐 줄 힘이 커요. 집값과 함께 보세요.');
   $('inItm').onchange=e=>{ LAB.iitm=e.target.value; renderLab(); }; bindSido();
+},
+async weekly(){
+  let W; try{ W=await getJSON('/hist/reb.json'); }catch(e){ $('labBody').innerHTML=card('주간 동향','<div class="empty">주간 지수는 매주 목요일 오후에 새로 받아 와요.</div>'); return; }
+  const kind=LAB.wk==='wjeon'?'wjeon':'wsale', S=W[kind]; if(!S||!S.R){ $('labBody').innerHTML=card('주간 동향','<div class="empty">주간 지수 자료가 아직 없어요.</div>'); return; }
+  const item=k=>{ const d=S.R[k]||{}; return d['지수']||d[Object.keys(d)[0]]||{}; };
+  const weeks=[...new Set(Object.values(S.R).flatMap(d=>Object.keys(d['지수']||d[Object.keys(d)[0]]||{})))].sort();
+  const L=weeks.length-1, wi=Math.min(L,Math.max(1,LAB.wi??L)); LAB.wi=wi; const w=weeks[wi], wp=weeks[wi-1];
+  const lab=x=>(S.labels&&S.labels[x])||x;
+  const chg=(k,a,b)=>{ const s=item(k); return s[a]&&s[b]?(s[a]/s[b]-1)*100:null; };
+  const regs=Object.keys(S.R).filter(k=>k.includes(' ')&&(LAB.sido==='전체'||k.startsWith(LAB.sido)));
+  const rows=regs.map(k=>({k,v:chg(k,w,wp),v4:wi>=4?chg(k,w,weeks[wi-4]):null,v52:wi>=52?chg(k,w,weeks[wi-52]):null})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v);
+  const PAL=['#2f6fd6','#7aa7ec','#c9ccd4','#ff9a7a','#e8364a'], cut=[-0.1,-0.02,0.02,0.1], colr=v=>PAL[cut.filter(c=>v>c).length];
+  const f=v=>(v>=0?'+':'')+v.toFixed(2)+'%';
+  // 랭킹 이력: 최근 8주 상위 10곳
+  const hist=[]; for(let j=Math.max(1,wi-7);j<=wi;j++){ const top=regs.map(k=>({k,v:chg(k,weeks[j],weeks[j-1])})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v).slice(0,10); hist.push({w:weeks[j],top}); }
+  const base=['수도권','서울','경기','인천'].filter(k=>S.R[k]); const sel=(S.R[LAB.wreg]?LAB.wreg:base[0]); LAB.wreg=sel;
+  const ser=[sel].concat(sel!=='수도권'&&S.R['수도권']?['수도권']:[]).map((k,i)=>({name:k,pts:weeks.slice(-104).map(x=>[x,item(k)[x]??null]),color:COLORS[i]}));
+  const sd=W.wsd&&W.wsd.R&&W.wsd.R[sel]; const sdItem=sd&&Object.keys(sd).find(x=>/수급지수/.test(x));
+  $('labBody').innerHTML=card(`주간 증감지도 · ${kind==='wjeon'?'전세':'매매'} · ${esc(lab(w))}`,`<div class="lab-row"><div class="chips"><button class="chip ${kind==='wsale'?'on':''}" data-wk="wsale">매매</button><button class="chip ${kind==='wjeon'?'on':''}" data-wk="wjeon">전세</button></div>${sidoChips()}<div class="chips"><button class="chip" data-wi="-1">◀ 이전 주</button><button class="chip" data-wi="1" ${wi>=L?'disabled':''}>다음 주 ▶</button></div></div>
+    <div class="lab-2"><div>${mapBox(480)}</div><div class="lab-tbl" style="max-height:500px"><table class="tr"><tr><th>지역</th><th>이번 주</th><th>4주</th><th>1년</th></tr>${rows.map(x=>`<tr data-wr="${esc(x.k)}" style="cursor:pointer"><td><b>${esc(x.k)}</b></td><td style="color:${x.v>=0?'#e8364a':'#2f6fd6'};font-weight:800">${f(x.v)}</td><td>${x.v4!=null?pct(x.v4):'-'}</td><td>${x.v52!=null?pct(x.v52):'-'}</td></tr>`).join('')}</table></div></div>`,
+    '한국부동산원이 매주 발표하는 아파트 '+(kind==='wjeon'?'전세':'매매')+'가격지수의 전주 대비 변동률이에요. 지역을 누르면 아래 그래프가 그 지역으로 바뀌어요.')+
+    card('주간 상승 랭킹 이력 (최근 8주, 상위 10곳)',`<div class="lab-tbl"><table class="tr"><tr><th>순위</th>${hist.map(h=>`<th>${esc(lab(h.w).slice(5))}</th>`).join('')}</tr>${[...Array(10).keys()].map(r=>`<tr><td><b>${r+1}</b></td>${hist.map(h=>{ const x=h.top[r]; return `<td>${x?`<small>${esc(x.k.split(' ').slice(1).join(' '))}</small><br><b style="color:${x.v>=0?'#e8364a':'#2f6fd6'}">${f(x.v)}</b>`:''}</td>`; }).join('')}</tr>`).join('')}</table></div>`,'같은 지역이 여러 주 연속 위에 있으면 상승 흐름이 이어지고 있다는 뜻이에요.')+
+    card('주간 지수 흐름 · '+esc(sel),`<div class="lab-row"><div class="chips">${base.map(k=>`<button class="chip ${k===sel?'on':''}" data-wr="${k}">${k}</button>`).join('')}</div></div>${lines(ser,{xl:x=>lab(x).slice(2,7).replace('-','.'),fmt:v=>v.toFixed(1)})}`+
+      (sdItem?`<span class="label" style="display:block;margin-top:10px">매매수급지수 (100보다 크면 사려는 사람이 더 많음)</span>`+lines([{name:sdItem,pts:Object.entries(sd[sdItem]).slice(-104),color:'#6a5ae0'}],{xl:x=>lab(x).slice(2,7).replace('-','.'),fmt:v=>v.toFixed(1),ref:100,h:180}):''));
+  document.querySelectorAll('[data-wk]').forEach(b=>b.onclick=()=>{ LAB.wk=b.dataset.wk; renderLab(); });
+  document.querySelectorAll('[data-wi]').forEach(b=>b.onclick=()=>{ LAB.wi=Math.min(L,Math.max(1,wi+(+b.dataset.wi))); renderLab(); });
+  document.querySelectorAll('[data-wr]').forEach(t=>t.onclick=()=>{ LAB.wreg=t.dataset.wr; renderLab(); }); bindSido();
+  const vmap=Object.fromEntries(rows.map(r=>[r.k,r.v]));
+  const leg=['-0.1% 이하','-0.1~-0.02%','보합','+0.02~+0.1%','+0.1% 이상'].map((t,i)=>`<span><i style="background:${PAL[i]}"></i>${t}</span>`).join('');
+  await drawPolys(vmap,colr,v=>f(v),leg,k=>{ LAB.wreg=k; renderLab(); });
+},
+async buyer(){
+  let W; try{ W=await getJSON('/hist/reb.json'); }catch(e){ $('labBody').innerHTML=card('외지인 거래','<div class="empty">외지인 거래 자료는 매주 새로 받아 와요.</div>'); return; }
+  const B=W.buyer; if(!B||!B.R){ $('labBody').innerHTML=card('외지인 거래','<div class="empty">외지인 거래 자료가 아직 없어요.</div>'); return; }
+  const items=[...new Set(Object.values(B.R).flatMap(d=>Object.keys(d)))];
+  const tot=items.find(x=>/^(계|합계|전체|총계)/.test(x)), outs=items.filter(x=>/(외|타시도|관할시도외|서울|외지)/.test(x)&&!/^(계|합계)/.test(x)&&!/관할시도내|시군구내|관할시군구내/.test(x));
+  const inner=items.filter(x=>/관할시도내|시군구내|관할시군구내/.test(x));
+  const mths=[...new Set(Object.values(B.R).flatMap(d=>Object.keys(d[tot]||{})))].sort(); const m=mths[mths.length-1];
+  const share=(k,mm)=>{ const d=B.R[k]; if(!d||!tot||!d[tot]||!d[tot][mm]) return null; const o=outs.reduce((s,i)=>s+((d[i]||{})[mm]||0),0); return o/d[tot][mm]*100; };
+  const sum12=(k,its)=>mths.slice(-12).reduce((s,mm)=>s+its.reduce((a,i)=>a+(((B.R[k]||{})[i]||{})[mm]||0),0),0);
+  const regs=Object.keys(B.R).filter(k=>k.includes(' ')&&(LAB.sido==='전체'||k.startsWith(LAB.sido)));
+  const rows=regs.map(k=>{ const t=sum12(k,[tot]), o=sum12(k,outs); return {k,t,o,s:t?o/t*100:null,last:share(k,m)}; }).filter(x=>x.s!=null&&x.t>=30).sort((a,b)=>b.s-a.s);
+  const sel=B.R[LAB.breg]?LAB.breg:(B.R['서울']?'서울':regs[0]); LAB.breg=sel;
+  const lab=x=>(B.labels&&B.labels[x])||x;
+  $('labBody').innerHTML=card(`외지인 거래 비율 (최근 12개월)`,`<div class="lab-row">${sidoChips()}</div><div class="lab-tbl" style="max-height:540px"><table class="tr"><tr><th>지역</th><th>외지인 비율</th><th>최근 달</th><th>외지인 거래</th><th>전체 거래</th></tr>${rows.map(x=>`<tr data-br="${esc(x.k)}" style="cursor:pointer"><td><b>${esc(x.k)}</b></td><td style="font-weight:800;color:#6a5ae0">${x.s.toFixed(1)}%</td><td>${x.last!=null?x.last.toFixed(1)+'%':'-'}</td><td>${Math.round(x.o).toLocaleString()}건</td><td>${Math.round(x.t).toLocaleString()}건</td></tr>`).join('')}</table></div>`,
+    '그 지역(시·도) 밖에 사는 사람이 산 아파트 비율이에요. 외지인 비율이 갑자기 오르면 투자 수요가 몰리고 있다는 신호일 수 있어요. 항목: '+esc(outs.join(', ')||'-'))+
+    card('외지인 거래 흐름 · '+esc(sel),`<div class="lab-row"><select class="search lab-sel" id="byReg">${Object.keys(B.R).sort().map(k=>`<option ${k===sel?'selected':''}>${esc(k)}</option>`).join('')}</select></div>`+
+      lines([{name:'외지인 비율 (%)',pts:mths.slice(-72).map(mm=>[mm,share(sel,mm)]),color:'#6a5ae0'}],{xl:x=>lab(x).slice(0,7),fmt:v=>v.toFixed(0)+'%'})+
+      lines(outs.concat(inner).slice(0,5).map((it,i)=>({name:it,pts:mths.slice(-72).map(mm=>[mm,((B.R[sel]||{})[it]||{})[mm]??null]),color:COLORS[i]})),{xl:x=>lab(x).slice(0,7),zero:true,h:220}),
+      '출처: '+esc(B.table||'한국부동산원'));
+  document.querySelectorAll('[data-br]').forEach(t=>t.onclick=()=>{ LAB.breg=t.dataset.br; renderLab(); }); $('byReg').onchange=e=>{ LAB.breg=e.target.value; renderLab(); }; bindSido();
 },
 async macro(){
   let m=null; try{ m=await getJSON('/hist/macro.json'); }catch(e){}
