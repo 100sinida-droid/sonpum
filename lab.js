@@ -78,12 +78,55 @@ function paintDots(){ // 점이 많으면 지금 보이는 화면 안의 점만 
   list.forEach(p=>{ const d=document.createElement('div'); d.className='lab-dot'+(p.label?' lbl':''); d.style.cssText=`background:${p.color};width:${p.r*2}px;height:${p.r*2}px`; if(p.label) d.innerHTML=`<span>${esc(p.label)}</span>`; d.title=p.title||'';
     if(p.cx!=null) d.onclick=()=>openCx(p.cx); else if(p.onclick) d.onclick=p.onclick;
     const o=new kakao.maps.CustomOverlay({position:new kakao.maps.LatLng(p.lat,p.lng),content:d,xAnchor:.5,yAnchor:.5,zIndex:p.z||1}); o.setMap(LMAP); LMK.push(o); }); }
+/* 지도 도구: 일반·위성·지적편집도 전환과 PNG 저장 */
+function mkLMAP(){ if(LMAP&&LMAP.__el===$('labMap')) return LMAP;
+  LMAP=new kakao.maps.Map($('labMap'),{center:new kakao.maps.LatLng(37.45,126.95),level:10}); LMAP.__el=$('labMap'); LMAP.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
+  kakao.maps.event.addListener(LMAP,'idle',()=>{ if(LMAP.__dots&&LMAP.__dots.length>600) paintDots(); });
+  applyMapType(); return LMAP; }
+function mapPref(){ if(LAB.mtype===undefined){ let o={}; try{ o=JSON.parse(localStorage.getItem('sonpum_mt')||'{}')||{}; }catch(e){} LAB.mtype=o.m==='sky'?'sky':'road'; LAB.cad=!!o.c; } }
+function applyMapType(){ mapPref();
+  document.querySelectorAll('[data-mt]').forEach(b=>{ const t=b.dataset.mt; b.classList.toggle('on',t==='sky'?LAB.mtype==='sky':t==='road'?LAB.mtype!=='sky':t==='cad'?LAB.cad:false); });
+  if(!LMAP||!window.kakao||!kakao.maps.MapTypeId) return; const T=kakao.maps.MapTypeId;
+  try{ LMAP.setMapTypeId(LAB.mtype==='sky'?T.HYBRID:T.ROADMAP); }catch(e){}
+  try{ LMAP.removeOverlayMapTypeId(T.USE_DISTRICT); }catch(e){} if(LAB.cad){ try{ LMAP.addOverlayMapTypeId(T.USE_DISTRICT); }catch(e){} } }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-mt]'); if(!b) return; mapPref(); const t=b.dataset.mt;
+  if(t==='save') return saveMap(); if(t==='cad'){ LAB.cad=!LAB.cad; if(LAB.cad&&LMAP&&LMAP.getLevel()>5) toast('지적편집도는 지도를 동네 크기까지 확대하면 보여요.'); } else LAB.mtype=t;
+  try{ localStorage.setItem('sonpum_mt',JSON.stringify({m:LAB.mtype,c:LAB.cad})); }catch(e){} applyMapType(); });
+function mapTool(){ mapPref(); return window.KAKAO_KEY?`<div class="lab-mtool chips" style="margin-bottom:8px"><button class="chip" data-mt="road">지도</button><button class="chip" data-mt="sky">위성</button><button class="chip" data-mt="cad" title="필지 경계와 용도지역(지적편집도). 확대하면 보여요">지적편집도</button><button class="chip" data-mt="save">⬇ 지도 저장</button></div>`:''; }
+function tabName(){ for(const [,ts] of BUNDLES) for(const [k,t] of ts) if(k===LAB.tab) return t; return '손품 분석실'; }
+async function saveMap(){
+  const el=$('labMap'); if(!LMAP||!el||!LMAP.__save){ toast('이 화면에는 저장할 지도가 없어요.'); return; }
+  const S=LMAP.__save, bd=LMAP.getBounds(), sw=bd.getSouthWest(), ne=bd.getNorthEast();
+  const W=1400, H=Math.round(W*(el.clientHeight||480)/(el.clientWidth||800)), TOP=96, FOOT=110, sc=W/(el.clientWidth||800);
+  const mx=l=>(l+180)/360, my=a=>{ const r=a*Math.PI/180; return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2; };
+  const x0=mx(sw.getLng()), x1=mx(ne.getLng()), y0=my(ne.getLat()), y1=my(sw.getLat());
+  const px=(lng,lat)=>[(mx(lng)-x0)/(x1-x0)*W, TOP+(my(lat)-y0)/(y1-y0)*H];
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=TOP+H+FOOT; const c=cv.getContext('2d');
+  c.fillStyle='#ffffff'; c.fillRect(0,0,W,cv.height); c.fillStyle='#f1f3f6'; c.fillRect(0,TOP,W,H);
+  c.save(); c.beginPath(); c.rect(0,TOP,W,H); c.clip(); c.lineJoin='round';
+  const FONT='"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+  const label=(t1,t2,x,y)=>{ c.textAlign='center'; c.lineWidth=4; c.strokeStyle='#fff'; c.fillStyle='#1b1d22'; c.font='700 15px '+FONT; c.strokeText(t1,x,y); c.fillText(t1,x,y); if(t2){ c.font='800 16px '+FONT; c.strokeText(t2,x,y+18); c.fillText(t2,x,y+18); } };
+  if(S.kind==='poly'){ const labs=[];
+    Object.entries(S.g).forEach(([gk,rings])=>{ const r=geoVal(gk,S.val); c.fillStyle=r?S.colr(r.v):'#e3e6eb'; c.globalAlpha=r?.85:.6;
+      rings.forEach(ring=>{ c.beginPath(); ring.forEach(([x,y],i)=>{ const [a,b]=px(x,y); i?c.lineTo(a,b):c.moveTo(a,b); }); c.closePath(); c.fill(); c.globalAlpha=1; c.strokeStyle='#ffffff'; c.lineWidth=1.2; c.stroke(); c.globalAlpha=r?.85:.6; }); c.globalAlpha=1;
+      if(r){ const big=rings.reduce((a,b)=>b.length>a.length?b:a); const cx=big.reduce((a,p)=>a+p[0],0)/big.length, cy=big.reduce((a,p)=>a+p[1],0)/big.length; const [a,b]=px(cx,cy); if(a>0&&a<W&&b>TOP&&b<TOP+H) labs.push([gk.split('|')[1].replace(/^(.+?시)(.+구)$/,'$2'),S.fmt(r.v),a,b]); } });
+    labs.forEach(l=>label(l[0],l[1],l[2],l[3]-6));
+  } else { const pts=(LMAP.__dots||[]).filter(p=>p.lat<=ne.getLat()&&p.lat>=sw.getLat()&&p.lng>=sw.getLng()&&p.lng<=ne.getLng());
+    pts.forEach(p=>{ const [a,b]=px(p.lng,p.lat); const r=Math.max(3,(p.r||5)*sc*.8); c.beginPath(); c.arc(a,b,r,0,Math.PI*2); c.fillStyle=p.color||'#6a5ae0'; c.globalAlpha=.9; c.fill(); c.globalAlpha=1; c.strokeStyle='#fff'; c.lineWidth=1.5; c.stroke();
+      if(p.label){ c.textAlign='center'; c.fillStyle='#fff'; c.font='800 '+Math.max(11,Math.round(r*.75))+'px '+FONT; c.fillText(p.label,a,b+4); } }); }
+  c.restore(); c.strokeStyle='#d9dde3'; c.lineWidth=1; c.strokeRect(.5,TOP+.5,W-1,H-1);
+  const on=[...document.querySelectorAll('#labBody .chip.on')].map(b=>b.textContent.trim()).filter(t=>t&&!/^(지도|위성|지적편집도)$/.test(t));
+  c.textAlign='left'; c.fillStyle='#1b1d22'; c.font='800 30px '+FONT; c.fillText(tabName(),28,48); c.fillStyle='#6b7280'; c.font='500 18px '+FONT; c.fillText(on.slice(0,3).join(' · '),28,78);
+  let lx=28; const ly=TOP+H+38; c.font='600 16px '+FONT; document.querySelectorAll('#labLegend span').forEach(sp=>{ const i=sp.querySelector('i'); const t=sp.textContent.trim(); if(i){ c.fillStyle=getComputedStyle(i).backgroundColor||'#999'; c.fillRect(lx,ly-13,16,16); lx+=22; } c.fillStyle='#374151'; c.fillText(t,lx,ly); lx+=c.measureText(t).width+26; });
+  const d=new Date(), ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  c.fillStyle='#9ca3af'; c.font='500 15px '+FONT; c.fillText('손품협회 · sonpum.pages.dev · '+ds+' · 자료: 국토교통부 실거래가 외 공공데이터',28,TOP+H+82);
+  cv.toBlob(b=>{ if(!b) return; const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='손품협회_'+tabName().replace(/[\\/:*?"<>|\s]+/g,'_')+'_'+ds+'.png'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500); toast('지도 그림을 저장했어요.'); },'image/png');
+}
 function drawDots(points,legend){ // points: [{lat,lng,color,r,title,html,cx}]
   const el=$('labMap'); if(!el) return; $('labLegend').innerHTML=legend||'';
   withKakao(()=>{ if(!$('labMap')) return;
-    if(!LMAP||LMAP.__el!==$('labMap')){ LMAP=new kakao.maps.Map($('labMap'),{center:new kakao.maps.LatLng(37.45,126.95),level:10}); LMAP.__el=$('labMap'); LMAP.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
-      kakao.maps.event.addListener(LMAP,'idle',()=>{ if(LMAP.__dots&&LMAP.__dots.length>600) paintDots(); }); }
-    LPOLY.forEach(p=>p.setMap(null)); LPOLY=[]; LMAP.__dots=points;
+    mkLMAP();
+    LPOLY.forEach(p=>p.setMap(null)); LPOLY=[]; LMAP.__dots=points; LMAP.__save={kind:'dots'};
     const fk=LAB.tab+'|'+LAB.sido; if(points.length&&LMAP.__fitd!==fk){ LMAP.__fitd=fk; const bd=new kakao.maps.LatLngBounds(); const st=Math.max(1,Math.floor(points.length/400)); points.forEach((p,i)=>{ if(i%st===0) bd.extend(new kakao.maps.LatLng(p.lat,p.lng)); }); LMAP.setBounds(bd); }
     paintDots();
     setTimeout(()=>LMAP.relayout(),50); });
@@ -100,8 +143,8 @@ async function drawPolys(val,colr,fmt,legend,onclick){
   const g=await loadGeo(); if(!g){ return false; }
   const el=$('labMap'); if(!el) return true; $('labLegend').innerHTML=legend||'';
   withKakao(()=>{ if(!$('labMap')) return;
-    if(!LMAP||LMAP.__el!==$('labMap')){ LMAP=new kakao.maps.Map($('labMap'),{center:new kakao.maps.LatLng(37.45,126.95),level:10}); LMAP.__el=$('labMap'); LMAP.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT); }
-    LMAP.__dots=null; LMK.forEach(m=>m.setMap(null)); LMK=[]; LPOLY.forEach(p=>p.setMap(null)); LPOLY=[]; const BD=new kakao.maps.LatLngBounds(); let nb=0;
+    mkLMAP();
+    LMAP.__dots=null; LMAP.__save={kind:'poly',g,val,colr,fmt}; LMK.forEach(m=>m.setMap(null)); LMK=[]; LPOLY.forEach(p=>p.setMap(null)); LPOLY=[]; const BD=new kakao.maps.LatLngBounds(); let nb=0;
     Object.entries(g).forEach(([gk,rings])=>{ const r=geoVal(gk,val); const c=r?colr(r.v):'#e9ecf1'; if(r) rings.forEach(ring=>ring.forEach(([x,y],i)=>{ if(i%4===0){ BD.extend(new kakao.maps.LatLng(y,x)); nb++; } }));
       rings.forEach(ring=>{ const pg=new kakao.maps.Polygon({path:ring.map(([x,y])=>new kakao.maps.LatLng(y,x)),strokeWeight:1,strokeColor:'#ffffff',strokeOpacity:1,fillColor:c,fillOpacity:r?.78:.5}); pg.setMap(LMAP); LPOLY.push(pg);
         if(r){ kakao.maps.event.addListener(pg,'click',()=>onclick&&onclick(r.k)); } });
@@ -111,7 +154,7 @@ async function drawPolys(val,colr,fmt,legend,onclick){
     setTimeout(()=>{ LMAP.relayout(); const key=JSON.stringify(Object.keys(val).sort()); if(nb&&LMAP.__fit!==key){ LMAP.__fit=key; LMAP.setBounds(BD); } },50); });
   return true;
 }
-function mapBox(h=420){ return (window.KAKAO_KEY?`<div id="labMap" class="lab-map" style="height:${h}px"></div>`:'')+`<div id="labLegend" class="lab-lg" style="margin-top:8px"></div>`; }
+function mapBox(h=420){ return mapTool()+(window.KAKAO_KEY?`<div id="labMap" class="lab-map" style="height:${h}px"></div>`:'')+`<div id="labLegend" class="lab-lg" style="margin-top:8px"></div>`; }
 function regionCenters(){ const g={}; CX.forEach(c=>{ if(!c.geo) return; const k=regOf(c); (g[k]=g[k]||[]).push(c.geo); });
   return Object.fromEntries(Object.entries(g).map(([k,a])=>[k,[a.reduce((s,x)=>s+x[0],0)/a.length,a.reduce((s,x)=>s+x[1],0)/a.length]])); }
 
@@ -594,6 +637,10 @@ function sumMaps(maps){ const o={}; maps.forEach(m=>Object.entries(m||{}).forEac
 // 미분양 월별 (지역·묶음 모두)
 function unsoldOf(X,k){ const U=(X.ko&&X.ko.unsold&&X.ko.unsold.R)||{}; if(U[k]&&U[k].all) return U[k].all; return GROUPS.includes(k)?sumMaps(kidsOf(k).map(s=>U[s]&&U[s].all)):{}; }
 // 순이동 월별
+function empOf(Y,k){ const E=Y&&Y.k2&&Y.k2.emp&&Y.k2.emp.R; if(!E) return null;
+  const one=r=>{ const d=E[r]; if(!d) return null; const ks=Object.keys(d).filter(x=>/종사자/.test(x)); if(!ks.length) return null;
+    const key=ks.find(x=>!x.includes(' · '))||ks.find(x=>/전산업|합계|전체|총계|^종사자수 · 계/.test(x))||[...ks].sort((a,b)=>a.length-b.length)[0]; return lastOfS(d[key])[1]; };
+  let v=one(k); if(v==null&&GROUPS.includes(k)){ const a=kidsOf(k).map(one).filter(x=>x!=null); v=a.length?a.reduce((s,x)=>s+x,0):null; } return v; }
 function migrOf(X,k){ const G=(X.ko&&X.ko.migr&&X.ko.migr.R)||{}; const one=r=>Object.fromEntries(Object.entries(G[r]||{}).map(([m,v])=>[m,v.net||0]));
   if(G[k]) return one(k); return GROUPS.includes(k)?sumMaps(kidsOf(k).map(one)):{}; }
 function popOf(X,k){ const P=(X.ko&&X.ko.pop)||{}; if(P[k]) return P[k]; return GROUPS.includes(k)?sumMaps(kidsOf(k).map(s=>P[s])):{}; }
@@ -819,8 +866,8 @@ async board(){
 },
 /* 데이터맵 (겹쳐 보는 정보 확장) */
 async dmap(){
-  const X=await loadExtra();
-  const MET=[['c1','1년 가격 변동'],['c3','3년 가격 변동'],['ppa','평당 가격'],['jr','전세가율'],['vol','거래량 증감'],['drop','고점 대비'],['age','평균 년식'],['lead','대장 단지 평당가'],['up','2년 입주 예정'],['un','미분양'],['mg','1년 순이동'],['pop','인구'],['inc','1인당 소득'],['wk','주간 변동'],['school','학교 수'],['acad','학원 수'],['clinic','병원·의원 수']];
+  const X=await loadExtra(); const Y=await loadExtra2();
+  const MET=[['c1','1년 가격 변동'],['c3','3년 가격 변동'],['ppa','평당 가격'],['jr','전세가율'],['vol','거래량 증감'],['drop','고점 대비'],['age','평균 년식'],['lead','대장 단지 평당가'],['up','2년 입주 예정'],['un','미분양'],['mg','1년 순이동'],['pop','인구'],['inc','1인당 소득'],['wk','주간 변동'],['school','학교 수'],['acad','학원 수'],['clinic','병원·의원 수'],['job','일자리(종사자 수)'],['jobr','인구 대비 일자리']];
   LAB.met=MET.some(m=>m[0]===LAB.met)?LAB.met:'c1'; const M=RJ.months, end=M.length-1;
   const drops={}, ages={}, leads={}; const yr=new Date().getFullYear(); CX.forEach(c=>{ const k=regOf(c); const s=sum(c); if(s&&s.drop!=null) (drops[k]=drops[k]||[]).push(s.drop); (ages[k]=ages[k]||[]).push(yr-c.built); if(s&&s.ppa) leads[k]=Math.max(leads[k]||0,py(s.ppa)); });
   const medv=a=>{ const s=[...a].sort((x,y)=>x-y); return s.length?s[Math.floor(s.length/2)]:null; };
@@ -838,16 +885,18 @@ async dmap(){
     case 'pop': return lastKV(popOf(X,k))[1];
     case 'inc': { const v=incOf(X,k); return v?v.v:null; }
     case 'wk': return weekChg(X.rb,k,1);
-    case 'school': { const p=poiOf(X,k); return p&&p.school; } case 'acad': { const p=poiOf(X,k); return p&&p.acad; } case 'clinic': { const p=poiOf(X,k); return p&&p.clinic; } } };
+    case 'school': { const p=poiOf(X,k); return p&&p.school; } case 'acad': { const p=poiOf(X,k); return p&&p.acad; } case 'clinic': { const p=poiOf(X,k); return p&&p.clinic; }
+    case 'job': return empOf(Y,k);
+    case 'jobr': { const e=empOf(Y,k), p=lastKV(popOf(X,k))[1]; return e&&p?e/p*100:null; } } };
   const PCT=['c1','c3','vol','drop','wk'];
-  const f=v=>{ switch(LAB.met){ case 'ppa': case 'lead': case 'inc': return Math.round(v).toLocaleString()+'만'; case 'jr': return Math.round(v)+'%'; case 'age': return v.toFixed(0)+'년'; case 'up': return Math.round(v).toLocaleString()+'세대'; case 'un': return Math.round(v).toLocaleString()+'호'; case 'mg': return (v>=0?'+':'')+Math.round(v).toLocaleString()+'명'; case 'pop': return (v/10000).toFixed(1)+'만명'; case 'school': case 'acad': case 'clinic': return Math.round(v).toLocaleString()+'곳'; default: return LAB.met==='wk'?pct(v).replace(/(\.\d)%/,'$1%'):pct(v); } };
+  const f=v=>{ switch(LAB.met){ case 'ppa': case 'lead': case 'inc': return Math.round(v).toLocaleString()+'만'; case 'jr': return Math.round(v)+'%'; case 'age': return v.toFixed(0)+'년'; case 'up': return Math.round(v).toLocaleString()+'세대'; case 'un': return Math.round(v).toLocaleString()+'호'; case 'mg': return (v>=0?'+':'')+Math.round(v).toLocaleString()+'명'; case 'pop': return (v/10000).toFixed(1)+'만명'; case 'school': case 'acad': case 'clinic': return Math.round(v).toLocaleString()+'곳'; case 'job': return v>=10000?(v/10000).toFixed(1)+'만명':Math.round(v).toLocaleString()+'명'; case 'jobr': return Math.round(v)+'명'; default: return LAB.met==='wk'?pct(v).replace(/(\.\d)%/,'$1%'):pct(v); } };
   const rows=regionKeys().filter(k=>inS(k)).map(k=>({k,v:val(k)})).filter(x=>x.v!=null&&isFinite(x.v)).sort((a,b)=>b.v-a.v);
   const vs=rows.map(r=>r.v).sort((a,b)=>a-b), q=p=>vs[Math.min(vs.length-1,Math.floor(p*vs.length))];
   const PAL=['#2f6fd6','#7aa7ec','#c9ccd4','#ff9a7a','#e8364a'];
   const cut=['c1','c3','vol'].includes(LAB.met)?[-10,-2,2,10]:LAB.met==='wk'?[-.1,-.02,.02,.1]:LAB.met==='mg'?[-3000,-300,300,3000]:[q(.2),q(.4),q(.6),q(.8)];
   const colr=v=>PAL[cut.filter(c=>v>c).length];
   const NOTE={c1:'손품 가격지수 기준 최근 12개월 변동이에요.',c3:'손품 가격지수 기준 최근 36개월 변동이에요.',ppa:'최근 12개월 ㎡당 중위 거래가를 평당으로 바꿨어요.',jr:'최근 분기 단지별 전세가율의 중앙값이에요.',vol:'직전 3개월 거래량을 1년 전 같은 기간과 비교했어요.',drop:'지역 안 단지들의 실거래 최고가 대비 지금 가격의 중앙값이에요.',
-    age:'지역 안 단지들의 평균 년식이에요(올해 − 준공연도).',lead:'지역에서 평당가가 가장 높은 단지의 평당가예요.',up:'청약홈 공고 기준 앞으로 24개월 입주 예정 세대수예요.',un:'가장 최근 달 미분양 주택 수예요(KOSIS).',mg:'최근 12개월 전입 − 전출이에요(KOSIS).',pop:'주민등록 인구예요(KOSIS).',inc:'국세청 근로소득 연말정산 총급여 ÷ 인원이에요.',wk:'부동산원 주간 아파트 매매가격지수의 최근 1주 변동이에요.',school:'운영 중인 초·중·고등학교 수예요(전국초중등학교위치표준데이터).',acad:'상가정보의 학원 수예요. 학원가가 큰 곳은 학군 수요가 커요.',clinic:'상가정보의 병원·의원 수예요.'};
+    age:'지역 안 단지들의 평균 년식이에요(올해 − 준공연도).',lead:'지역에서 평당가가 가장 높은 단지의 평당가예요.',up:'청약홈 공고 기준 앞으로 24개월 입주 예정 세대수예요.',un:'가장 최근 달 미분양 주택 수예요(KOSIS).',mg:'최근 12개월 전입 − 전출이에요(KOSIS).',pop:'주민등록 인구예요(KOSIS).',inc:'국세청 근로소득 연말정산 총급여 ÷ 인원이에요.',wk:'부동산원 주간 아파트 매매가격지수의 최근 1주 변동이에요.',school:'운영 중인 초·중·고등학교 수예요(전국초중등학교위치표준데이터).',acad:'상가정보의 학원 수예요. 학원가가 큰 곳은 학군 수요가 커요.',clinic:'상가정보의 병원·의원 수예요.',job:'그 지역 사업체에서 일하는 사람 수예요(통계청 전국사업체조사). 일자리가 많은 곳은 출퇴근 수요가 커요.',jobr:'주민 100명당 그 지역 일자리 수예요. 100명이 넘으면 밖에서 일하러 들어오는 사람이 더 많은 직장 밀집지예요.'};
   $('labBody').innerHTML=card('데이터맵',`<div class="lab-row"><div class="chips">${MET.map(([k,t])=>`<button class="chip ${k===LAB.met?'on':''}" data-met="${k}">${t}</button>`).join('')}</div>${sidoChips()}</div>
     <div class="lab-2"><div>${mapBox(480)}</div><div class="lab-tbl" style="max-height:500px">${rows.length?bars(rows.map(x=>({k:x.k,v:x.v,c:colr(x.v)})),{fmt:f}):'<div class="empty">이 정보는 아직 자료가 없어요.</div>'}</div></div>`,NOTE[LAB.met]+' 지역을 누르면 그 지역 지역분석으로 이동해요.');
   document.querySelectorAll('[data-met]').forEach(b=>b.onclick=()=>{ LAB.met=b.dataset.met; renderLab(); }); bindSido();
@@ -864,7 +913,7 @@ async guide(){
     rcmp:'후보 지역 4곳을 나란히 비교',rtech:'후보 지역의 이동평균 추세를 같은 잣대로',corr:'지역별 상승률과 같이 움직이는 지역',
     flow:'상승·둔화·하락·회복 4분면과 흐름이 바뀐 지역',lead:'비싼 단지 50곳으로 만든 선도지수',agesize:'년식·평형별 가격 흐름',band:'가격대·년식·평형 조건으로 묶은 단지들의 흐름',tech:'지역 가격지수 이동평균·골든크로스',
     peak:'실거래 최고가 대비 지금 가격',leader:'지역별 대장 아파트',pop:'인구와 대장 아파트 시세',tier:'아파트 급지표',cmp:'관심 단지 시세 비교',cxtech:'단지 이동평균 분석',gap:'매매−전세 갭이 작은 단지',
-    dmap:'14가지 정보를 지도에 칠해 비교',report:'데이터로 매주 자동으로 쓰는 시장 요약',policy:'규제지역·토지거래허가구역 지도와 정책 흐름',plan:'시·도 도시기본계획 요약 (도심·부도심·계획인구)',demand:'부동산원 매매·전세 수급, 전환율, 전망지수',afford:'주택구입부담지수·가계대출·통화량',foreign:'시·군·구 외국인 주민',forecast:'최근 두 달 최종 거래량 추정과 3개월 예측',landp:'토지거래허가 통계와 허가구역',honey:'가격·거래량으로 본 시장 순환',season:'거래가 몰리는 달',guide:'이 화면',src:'자료마다 어디서 언제 받는지'};
+    dmap:'19가지 정보를 지도에 칠해 비교 (위성·지적편집도·지도 저장)',report:'데이터로 매주 자동으로 쓰는 시장 요약',policy:'규제지역·토지거래허가구역 지도와 정책 흐름',plan:'시·도 도시기본계획 요약 (도심·부도심·계획인구)',demand:'부동산원 매매·전세 수급, 전환율, 전망지수',afford:'주택구입부담지수·가계대출·통화량',foreign:'시·군·구 외국인 주민',forecast:'최근 두 달 최종 거래량 추정과 3개월 예측',landp:'토지거래허가 통계와 허가구역',honey:'가격·거래량으로 본 시장 순환',season:'거래가 몰리는 달',guide:'이 화면',src:'자료마다 어디서 언제 받는지'};
   $('labBody').innerHTML=card('전체메뉴 지도',`<p style="margin-bottom:10px">큰 흐름(시장) → 지역 → 비교 → 타이밍 → 단지 순서로 좁혀 가면 돼요.</p><div class="lab-guide">${BUNDLES.map(([b,ts],i)=>`<div class="lg-step"><div class="lg-h">${esc(b)}</div>${ts.map(([k,t])=>`<div class="lg-i" data-lt2="${k}"><b>${esc(t)}</b><small>${esc(D[k]||'')}</small></div>`).join('')}</div>`).join('')}</div>`);
   document.querySelectorAll('[data-lt2]').forEach(b=>b.onclick=()=>{ LAB.tab=b.dataset.lt2; renderLab(); window.scrollTo(0,0); });
 },

@@ -5,6 +5,7 @@
   - m2    : 통화량 M2 (한국은행, 월, 전국)
   - frgn  : 시·군·구 외국인 주민 수 (행정안전부, 연)
   - thp   : 토지거래허가 현황 (허가·불허가 건수·면적)
+  - emp   : 시·군·구 사업체 종사자 수 (통계청 전국사업체조사, 연) — 일자리(직장) 지도
 
 통계표 번호를 미리 알 수 없어 이름으로 찾고, 찾은 후보와 분류 예시를 로그에 남깁니다.
 실행: KOSIS_KEY=인증키 python build_kosis2.py
@@ -135,13 +136,14 @@ def main():
         print("KOSIS_KEY 가 없어 건너뜁니다.")
         return
     old = json.load(open(OUT, encoding="utf-8")) if os.path.exists(OUT) else {}
-    out = {"updated": dt.date.today().isoformat(), "source": "KOSIS 국가통계포털 (한국주택금융공사, 한국은행, 행정안전부)"}
+    out = {"updated": dt.date.today().isoformat(), "source": "KOSIS 국가통계포털 (한국주택금융공사, 한국은행, 행정안전부, 통계청)"}
     jobs = {
         "hai": dict(words=["주택구입부담지수", "주택구입부담지수 지역별"], must=["구입부담"], prefer=("지역",), years=12, prds=("Q", "M", "Y"), min_regions=5),
         "loan": dict(words=["지역별 가계대출", "예금취급기관 가계대출 지역별", "가계대출 지역"], must=["가계", "대출"], prefer=("지역",), years=10, prds=("M", "Q"), min_regions=5),
         "m2": dict(words=["통화 및 유동성 M2", "M2 광의통화", "광의통화"], must=["M2"], avoid=("구성",), years=12, prds=("M",)),
         "thp": dict(words=["토지거래허가 현황", "토지거래허가", "토지거래 허가 현황"], must=["토지거래"], prefer=("허가", "현황"), years=10, prds=("M", "Y")),
         "frgn": dict(words=["외국인주민 현황 시군구", "지방자치단체 외국인주민 현황", "시군구별 외국인주민"], must=["외국인"], prefer=("시군구", "지방자치단체"), years=8, prds=("Y",), min_regions=50),
+        "emp": dict(words=["시군구별 사업체수 및 종사자수", "시도 시군구 사업체수 종사자수", "전국사업체조사 시군구", "시군구 산업별 사업체수 종사자수"], must=["종사자"], avoid=("성별", "규모별", "조직형태", "대표자", "연령", "농림어업", "외국인"), prefer=("시군구", "시·군·구"), years=3, prds=("Y",), min_regions=100),
     }
     only = sys.argv[1:]
     for key, job in jobs.items():
