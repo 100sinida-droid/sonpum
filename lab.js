@@ -1307,7 +1307,7 @@ window.renderToday=async function(){
     T.push(`🏡 오늘의 단지: ${c.name}(${c.sido} ${guOf(c)}) 최근 ${fmtS(s.last)}`); } }
 
   const head=`🏠 [손품협회] ${Mo}/${D}(${DW}) 부동산 생생정보`;
-  const share=`${head}\n\n${T.join('\n')}\n\n👉 오늘 정보 전체 보기\n${link}`;
+  const share=`${head}\n👉 ${link}\n\n${T.join('\n')}\n\n👉 오늘 정보 전체 보기\n${link}`;
   box.innerHTML=`<div class="td-hero"><div class="td-date">${Y}년 ${Mo}월 ${D}일 (${DW})</div><h2>오늘의 부동산 생생정보</h2><p>매일 새로 고쳐지는 전국 아파트 시세·거래·청약·입주 소식이에요. 단톡방에 공유해 보세요.</p>
     <div class="td-btns"><button class="td-share" id="tdShare">📢 매일 부동산 생생정보 공유</button><button class="td-link" id="tdLink">🔗 링크만 복사</button></div></div>
     <div class="td-grid">${C.join('')||'<div class="card"><div class="empty">오늘 정보를 준비하는 중이에요.</div></div>'}</div>
