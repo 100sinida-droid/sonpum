@@ -74,7 +74,7 @@ async function init(db) {
   try { await db.prepare('ALTER TABLE posts ADD COLUMN cx INTEGER').run(); } catch (e) {}
   try { await db.prepare('CREATE INDEX IF NOT EXISTS idx_posts_cx ON posts (cx, id)').run(); } catch (e) {}
   // 세부 통계용 칸 (세션·지역·브라우저·검색어·머문 시간)
-  for (const col of ['ip TEXT', 'sid TEXT', 'region TEXT', 'city TEXT', 'os TEXT', 'browser TEXT', 'kw TEXT', 'dur INTEGER']) {
+  for (const col of ['ip TEXT', 'sid TEXT', 'region TEXT', 'city TEXT', 'os TEXT', 'browser TEXT', 'kw TEXT', 'dur INTEGER', 'ch TEXT']) {
     try { await db.prepare('ALTER TABLE events ADD COLUMN ' + col).run(); } catch (e) {}
   }
   try { await db.prepare('CREATE INDEX IF NOT EXISTS idx_events_sid ON events (sid)').run(); } catch (e) {}
@@ -123,6 +123,54 @@ function ua(request) {
     : /DaumApps|DaumDevice/.test(u) ? '다음앱' : /CriOS|Chrome\//.test(u) ? '크롬' : /Safari\//.test(u) ? '사파리' : /Firefox\//.test(u) ? '파이어폭스' : '기타';
   const bot = /bot|crawl|spider|slurp|Yeti|Daumoa|preview|HeadlessChrome|Lighthouse/i.test(u);
   return { os, browser, bot };
+}
+
+// 유입 채널: '분류|이름' (예: '검색|네이버', 'SNS|인스타그램', '메신저|카카오톡')
+const CH_HOST = [
+  [/(^|\.)search\.naver\.com$/, '검색|네이버'], [/(^|\.)blog\.naver\.com$/, '블로그·카페|네이버 블로그'], [/(^|\.)cafe\.naver\.com$/, '블로그·카페|네이버 카페'],
+  [/(^|\.)(kin|in)\.naver\.com$/, '블로그·카페|네이버 지식iN'], [/(^|\.)land\.naver\.com$/, '포털 기타|네이버 부동산'], [/(^|\.)naver\.(com|me)$/, '포털 기타|네이버'],
+  [/(^|\.)search\.daum\.net$/, '검색|다음'], [/(^|\.)cafe\.daum\.net$/, '블로그·카페|다음 카페'], [/(^|\.)tistory\.com$/, '블로그·카페|티스토리'], [/(^|\.)daum\.net$/, '포털 기타|다음'],
+  [/(^|\.)open\.kakao\.com$/, '메신저|카카오톡 오픈채팅'], [/(^|\.)story\.kakao\.com$/, 'SNS|카카오스토리'], [/(^|\.)(pf|ch)\.kakao\.com$/, '메신저|카카오 채널'], [/(^|\.)kakao\.com$/, '메신저|카카오'],
+  [/(^|\.)gemini\.google\.com$/, 'AI|Gemini'], [/(^|\.)google\.[a-z.]+$|googlequicksearchbox/, '검색|구글'], [/(^|\.)bing\.com$/, '검색|빙'], [/(^|\.)zum\.com$/, '검색|줌'],
+  [/(^|\.)yahoo\.[a-z.]+$/, '검색|야후'], [/(^|\.)duckduckgo\.com$/, '검색|덕덕고'], [/(^|\.)ecosia\.org$/, '검색|에코시아'],
+  [/(^|\.)(chatgpt\.com|openai\.com)$/, 'AI|ChatGPT'], [/(^|\.)perplexity\.ai$/, 'AI|Perplexity'], [/(^|\.)claude\.ai$/, 'AI|Claude'], [/(^|\.)copilot\.microsoft\.com$/, 'AI|Copilot'],
+  [/(^|\.)(youtube\.com|youtu\.be)$/, 'SNS|유튜브'], [/(^|\.)instagram\.com$/, 'SNS|인스타그램'], [/(^|\.)(facebook\.com|fb\.com|fb\.me)$/, 'SNS|페이스북'],
+  [/(^|\.)(t\.co|x\.com|twitter\.com)$/, 'SNS|X(트위터)'], [/(^|\.)threads\.(net|com)$/, 'SNS|스레드'], [/(^|\.)band\.us$/, 'SNS|밴드'], [/(^|\.)tiktok\.com$/, 'SNS|틱톡'],
+  [/(^|\.)(line\.me|naver\.jp)$/, '메신저|라인'], [/(^|\.)(telegram\.org|t\.me)$/, '메신저|텔레그램'], [/(^|\.)linkedin\.com$/, 'SNS|링크드인'], [/(^|\.)pinterest\.[a-z.]+$/, 'SNS|핀터레스트'],
+  [/(^|\.)dcinside\.com$/, '커뮤니티|디시인사이드'], [/(^|\.)fmkorea\.com$/, '커뮤니티|에펨코리아'], [/(^|\.)clien\.net$/, '커뮤니티|클리앙'], [/(^|\.)theqoo\.net$/, '커뮤니티|더쿠'],
+  [/(^|\.)ppomppu\.co\.kr$/, '커뮤니티|뽐뿌'], [/(^|\.)ruliweb\.com$/, '커뮤니티|루리웹'], [/(^|\.)82cook\.com$/, '커뮤니티|82쿡'], [/(^|\.)mlbpark\.donga\.com$/, '커뮤니티|엠팍'],
+  [/(^|\.)arca\.live$/, '커뮤니티|아카라이브'], [/(^|\.)todayhumor\.co\.kr$/, '커뮤니티|오늘의유머'], [/(^|\.)inven\.co\.kr$/, '커뮤니티|인벤'], [/(^|\.)bobaedream\.co\.kr$/, '커뮤니티|보배드림'],
+  [/(^|\.)instiz\.net$/, '커뮤니티|인스티즈'], [/(^|\.)blind\.com$|teamblind/, '커뮤니티|블라인드'], [/(^|\.)reddit\.com$/, '커뮤니티|레딧'], [/(^|\.)brunch\.co\.kr$/, '블로그·카페|브런치'],
+  [/(^|\.)(velog\.io|medium\.com|wordpress\.com|blogspot\.com|egloos\.com)$/, '블로그·카페|블로그'], [/(^|\.)hogangnono\.com$/, '부동산 사이트|호갱노노'], [/(^|\.)asil\.kr$/, '부동산 사이트|아실'],
+  [/(^|\.)(zigbang\.com|dabangapp\.com|r114\.com|kbland\.kr|realty\.daum\.net|budongsan|sonpum\.com)/, '부동산 사이트|부동산 사이트'],
+];
+const CH_SRC = { kakao: '메신저|카카오톡', kakaotalk: '메신저|카카오톡', kt: '메신저|카카오톡', naver: '검색|네이버', google: '검색|구글', daum: '검색|다음', instagram: 'SNS|인스타그램', ig: 'SNS|인스타그램',
+  facebook: 'SNS|페이스북', fb: 'SNS|페이스북', youtube: 'SNS|유튜브', yt: 'SNS|유튜브', band: 'SNS|밴드', threads: 'SNS|스레드', twitter: 'SNS|X(트위터)', x: 'SNS|X(트위터)', blog: '블로그·카페|블로그', cafe: '블로그·카페|카페' };
+function channelOf(ref, src, uaStr) {
+  const s = String(src || '').toLowerCase().trim();
+  if (s) {
+    if (s.startsWith('share')) return '공유 링크|' + ({ share_today: '오늘의 생생정보 공유', share_apt: '단지 공유' }[s] || '손품 공유 링크');
+    if (CH_SRC[s]) return CH_SRC[s];
+    return '캠페인|' + s.slice(0, 30);
+  }
+  const h = String(ref || '').toLowerCase().replace(/^www\./, '');
+  if (h && h !== '직접 방문') {
+    for (const [re, ch] of CH_HOST) if (re.test(h)) return ch;
+    return '다른 사이트|' + h.slice(0, 40);
+  }
+  const u = String(uaStr || '');
+  if (/KAKAOTALK/i.test(u)) return '메신저|카카오톡';
+  if (/Instagram/i.test(u)) return 'SNS|인스타그램';
+  if (/FBAN|FBAV|FB_IAB/i.test(u)) return 'SNS|페이스북';
+  if (/Barcelona|Threads/i.test(u)) return 'SNS|스레드';
+  if (/NAVER\(inapp|NAVER\//.test(u)) return '포털 기타|네이버 앱';
+  if (/DaumApps|DaumDevice/.test(u)) return '포털 기타|다음 앱';
+  if (/BAND\//.test(u)) return 'SNS|밴드';
+  if (/\bLine\//.test(u)) return '메신저|라인';
+  if (/Telegram/i.test(u)) return '메신저|텔레그램';
+  if (/musical_ly|TikTok/i.test(u)) return 'SNS|틱톡';
+  if (h === '직접 방문' && /브라우저:카카오톡/.test(u)) return '메신저|카카오톡';
+  return '직접|주소 입력·즐겨찾기';
 }
 
 async function tooFast(db, table, ip, ms) {
@@ -182,9 +230,10 @@ export async function onRequest(ctx) {
     if (u.bot) return json({ ok: true, skipped: true });
     const g = geo(request);
     const dur = Math.min(3 * 3600, Math.max(0, Math.round(Number(body.dur) || 0)));
-    await db.prepare('INSERT INTO events (day, ts, vid, type, target, extra, ref, device, ip, sid, region, city, os, browser, kw, dur) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    const ch = type === 'visit' ? channelOf(clean(body.ref, 80), clean(body.src, 40), request.headers.get('user-agent')) : null;
+    await db.prepare('INSERT INTO events (day, ts, vid, type, target, extra, ref, device, ip, sid, region, city, os, browser, kw, dur, ch) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(day, now, vid, type, clean(body.target, 120), clean(body.extra, 80), clean(body.ref, 80), clean(body.device, 10),
-        ip, clean(body.sid, 24), g.region, g.city, u.os, u.browser, clean(body.kw, 60), dur).run();
+        ip, clean(body.sid, 24), g.region, g.city, u.os, u.browser, clean(body.kw, 60), dur, ch).run();
     if (Math.random() < 0.01) await db.prepare('DELETE FROM events WHERE ts < ?').bind(now - 400 * 86400e3).run();
     return json({ ok: true });
   }
@@ -268,6 +317,18 @@ export async function onRequest(ctx) {
     ]);
     const t0 = Date.parse(from + 'T00:00:00+09:00');
     const S = `sid IS NOT NULL AND sid != ''`;
+    // 예전 방문 기록에 유입 채널 채우기 (주소·브라우저로 다시 분류)
+    try {
+      const old = (await q(`SELECT DISTINCT ref, browser FROM events WHERE type = 'visit' AND ch IS NULL LIMIT 300`).all()).results;
+      if (old.length) await db.batch(old.map((x) => q(`UPDATE events SET ch = ? WHERE type = 'visit' AND ch IS NULL AND ref IS ? AND browser IS ?`,
+        channelOf(x.ref, '', x.browser === '카카오톡' ? 'KAKAOTALK' : x.browser === '네이버앱' ? 'NAVER(inapp' : x.browser === '다음앱' ? 'DaumApps' : ''), x.ref, x.browser)));
+    } catch (e) {}
+    const r3 = await db.batch([
+      q(`SELECT ch k, COUNT(DISTINCT vid) n FROM events WHERE day >= ? AND type = 'visit' AND ch IS NOT NULL GROUP BY ch ORDER BY n DESC`, from),
+      q(`SELECT ch, kw, COUNT(DISTINCT vid) n, MAX(ts) last FROM events WHERE day >= ? AND type = 'visit' AND kw IS NOT NULL AND kw != '' GROUP BY ch, kw ORDER BY n DESC, last DESC LIMIT 60`, from),
+      q(`SELECT ch, ref || extra k, COUNT(DISTINCT vid) n FROM events WHERE day >= ? AND type = 'visit' AND extra IS NOT NULL AND extra != '' AND ch NOT LIKE '검색|%' AND ch NOT LIKE '직접|%' GROUP BY ch, k ORDER BY n DESC LIMIT 30`, from),
+      q(`SELECT day, substr(ch, 1, instr(ch, '|') - 1) g, COUNT(DISTINCT vid) n FROM events WHERE day >= ? AND type = 'visit' AND ch IS NOT NULL GROUP BY day, g ORDER BY day`, from),
+    ]);
     const r2 = await db.batch([
       // 18 지금 접속 중(5분)
       q(`SELECT COUNT(DISTINCT vid) n FROM events WHERE ts > ?`, now - 5 * 60e3),
@@ -297,7 +358,7 @@ export async function onRequest(ctx) {
       q(`SELECT day, COUNT(DISTINCT sid) s, SUM(COALESCE(dur,0)) d FROM events WHERE day >= ? AND ${S} GROUP BY day`, from),
       q(`SELECT f day, COUNT(*) n FROM (SELECT vid, MIN(day) f FROM events GROUP BY vid) WHERE f >= ? GROUP BY f`, from),
       // 33 최근 방문(세션) 40개
-      q(`SELECT sid, MIN(ts) t0, MAX(ts) t1, MAX(region) region, MAX(city) city, MAX(device) device, MAX(os) os, MAX(browser) browser, MAX(ref) ref, MAX(kw) kw, SUM(type IN ('view','page')) v, SUM(COALESCE(dur,0)) d, MAX(nick) nick
+      q(`SELECT sid, MIN(ts) t0, MAX(ts) t1, MAX(region) region, MAX(city) city, MAX(device) device, MAX(os) os, MAX(browser) browser, MAX(ref) ref, MAX(kw) kw, MAX(ch) ch, SUM(type IN ('view','page')) v, SUM(COALESCE(dur,0)) d, MAX(nick) nick
          FROM (SELECT e.*, m.nick FROM events e LEFT JOIN members m ON m.vid = e.vid WHERE e.ts >= ? AND ${S.replace(/sid/g, 'e.sid')}) GROUP BY sid ORDER BY t1 DESC LIMIT 40`, t0),
       // 34 단지 페이지에서 쓴 글
       q(`SELECT cx k, COUNT(*) n FROM posts WHERE created >= ? AND cx IS NOT NULL AND hidden = 0 GROUP BY cx ORDER BY n DESC LIMIT 15`, t0),
@@ -326,6 +387,7 @@ export async function onRequest(ctx) {
       landings: rr(26), pages: rr(27), exits: rr(28), dwell: rr(29), heat: rr(30),
       dailyX: rows(2).map((x) => ({ day: x.day, s: (dailyS[x.day] || {}).s || 0, dur: (dailyS[x.day] || {}).d || 0, fresh: dailyN[x.day] || 0 })),
       sessionsList: rr(33).map((x) => ({ ...x, path: (paths[x.sid] || []).slice(0, 40) })), cxPosts: rr(34), outs: rr(35),
+      chans: r3[0].results, chKw: r3[1].results, chPages: r3[2].results, chDaily: r3[3].results,
     });
   }
   m0 = path.match(/^admin\/(posts|chat)\/(\d+)\/(hide|show)$/);
