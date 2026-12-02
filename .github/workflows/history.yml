@@ -64,6 +64,8 @@ jobs:
       - run: python build_macro.py
         if: hashFiles('incomplete.flag') == '' && hashFiles('skip.flag') == ''
         continue-on-error: true
+      - run: python make_gz.py "hist/*.json" "hist/cx/*.json"
+        if: hashFiles('incomplete.flag') == '' && hashFiles('skip.flag') == ''
       - name: 바뀐 hist 올리기
         if: hashFiles('incomplete.flag') == '' && hashFiles('skip.flag') == ''
         run: |

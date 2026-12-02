@@ -26,11 +26,12 @@ jobs:
         continue-on-error: true
       - run: python build_kosis.py
         continue-on-error: true
+      - run: python make_gz.py hist/supply.json hist/kosis.json
       - name: 바뀐 데이터 올리기
         run: |
           git config user.name "sonpum-bot"
           git config user.email "sonpum-bot@users.noreply.github.com"
-          for f in hist/supply.json hist/kosis.json; do [ -f "$f" ] && git add "$f"; done; true
+          for f in hist/supply.json hist/kosis.json hist/supply.json.gz hist/kosis.json.gz; do [ -f "$f" ] && git add "$f"; done; true
           git diff --cached --quiet && echo "변경 없음" && exit 0
           git commit -m "입주·분양 데이터 갱신 $(date +%F)"
           git pull --rebase

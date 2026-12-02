@@ -24,11 +24,12 @@ jobs:
       - run: python build_reb.py
         timeout-minutes: 140
         continue-on-error: true
+      - run: python make_gz.py hist/reb.json
       - name: 바뀐 데이터 올리기
         run: |
           git config user.name "sonpum-bot"
           git config user.email "sonpum-bot@users.noreply.github.com"
-          [ -f hist/reb.json ] && git add hist/reb.json
+          [ -f hist/reb.json ] && git add hist/reb.json hist/reb.json.gz
           git diff --cached --quiet && echo "변경 없음" && exit 0
           git commit -m "주간지수·외지인 거래 갱신 $(date +%F)"
           git pull --rebase
