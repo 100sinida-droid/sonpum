@@ -8,7 +8,7 @@ const BUNDLES=[
   ['지역분석·비교',[['index','가격지수'],['volume','거래량 증감'],['rcmp','지역 비교'],['agesize','년식·평형 흐름'],['season','거래 성수기']]],
   ['전세',[['jr','전세가율'],['jtrend','매매·전세 추이'],['gap','갭 작은 단지']]],
   ['흐름·기술적분석',[['flow','흐름분석'],['tech','기술적분석'],['dmap','데이터맵']]],
-  ['시장·경제지표',[['supply','입주·분양'],['macro','시장 지표']]],
+  ['시장·경제지표',[['supply','입주·분양'],['unsold','미분양·인구이동'],['macro','시장 지표']]],
 ];
 const COLORS=['#e8364a','#6a5ae0','#14a46c','#d98a00','#2f8fd6','#ff7a45'];
 const pct=v=>(v>=0?'+':'')+v.toFixed(1)+'%';
@@ -79,7 +79,7 @@ window.renderLab=async function(){
   box.innerHTML=`<div class="card"><div class="lab-head"><div><div class="sec-title" style="margin:0"><span class="bar"></span>손품 분석실</div><small style="color:var(--sub)">국토교통부 실거래가 2015년~ 서울·경기·인천 아파트 매매·전세 <span id="labUp"></span></small></div></div>${tabs}</div><div id="labBody"><div class="empty" style="padding:40px">분석 자료를 불러오는 중…</div></div>`;
   box.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>{ LAB.tab=b.dataset.lt; track('lab',LAB.tab); renderLab(); });
   if(location.protocol==='file:'){ $('labBody').innerHTML='<div class="card mt"><div class="empty">분석실은 사이트를 올린 뒤(https 주소)에서 열려요.</div></div>'; return; }
-  const free=LAB.tab==='supply'||LAB.tab==='macro'; try{ await loadBase(); }catch(e){ if(free){ try{ await VIEWS[LAB.tab](); }catch(e2){ console.error(e2); } return; } $('labBody').innerHTML=`<div class="card mt"><div class="empty">${esc(e.message)}<br><small>장기 분석 자료는 매주 일요일 새벽에 새로 만들어져요.</small></div></div>`; return; }
+  const free=['supply','unsold','macro'].includes(LAB.tab); try{ await loadBase(); }catch(e){ if(free){ try{ await VIEWS[LAB.tab](); }catch(e2){ console.error(e2); } return; } $('labBody').innerHTML=`<div class="card mt"><div class="empty">${esc(e.message)}<br><small>장기 분석 자료는 매주 일요일 새벽에 새로 만들어져요.</small></div></div>`; return; }
   $('labUp').textContent='· 자료 기준 '+RJ.updated;
   try{ await (VIEWS[LAB.tab]||VIEWS.peak)(); }catch(e){ console.error(e); $('labBody').innerHTML=`<div class="card mt"><div class="empty">화면을 그리다 문제가 생겼어요: ${esc(e.message)}</div></div>`; }
 };
@@ -250,6 +250,32 @@ async supply(){
     card('다가오는 청약 일정',sch.length?`<div class="lab-tbl"><table class="tr"><tr><th>단지</th><th>청약 접수</th><th>당첨 발표</th><th>세대</th><th>입주 예정</th><th></th></tr>${sch.slice(0,60).map(x=>`<tr><td><b>${esc(x.n)}</b><br><small style="color:var(--sub)">${esc(x.a)}${x.c?' · '+esc(x.c):''}</small></td><td>${esc(x.rb)}${x.re&&x.re!==x.rb?' ~ '+esc(x.re.slice(5)):''}</td><td>${esc(x.w)}</td><td>${x.h.toLocaleString()}</td><td>${x.mv?ymL(x.mv):'-'}</td><td>${lk(x)}</td></tr>`).join('')}</table></div>`:'<div class="empty">이 지역에 곧 열리는 청약이 없어요.</div>')+
     card('입주 예정 단지',up.length?`<div class="lab-tbl" style="max-height:620px"><table class="tr"><tr><th>입주 예정</th><th>단지</th><th>공급 세대</th><th></th></tr>${up.slice(0,300).map(x=>`<tr><td><b>${ymL(x.mv)}</b></td><td><b>${esc(x.n)}</b><br><small style="color:var(--sub)">${esc(x.a)}${x.c?' · '+esc(x.c):''}</small></td><td>${x.h.toLocaleString()}</td><td>${lk(x)}</td></tr>`).join('')}</table></div>`:'<div class="empty">입주 예정 단지가 없어요.</div>');
   $('supReg').onchange=e=>{ LAB.sreg=e.target.value; renderLab(); };
+},
+async unsold(){
+  let K; try{ K=await getJSON('/hist/kosis.json'); }catch(e){ $('labBody').innerHTML=card('미분양·인구이동','<div class="empty">미분양·인구이동 자료를 아직 받지 않았어요. 매일 새벽에 새로 받아 와요.</div>'); return; }
+  const U=(K.unsold&&K.unsold.R)||{}, G=(K.migr&&K.migr.R)||{};
+  const regs=[...new Set(['수도권','서울','경기','인천',...Object.keys(U),...Object.keys(G)])].filter(r=>r==='수도권'||U[r]||G[r]).sort((a,b)=>(a.includes(' ')-b.includes(' '))||a.localeCompare(b));
+  const k=regs.includes(LAB.ureg)?LAB.ureg:'수도권'; LAB.ureg=k;
+  const merge=(keys,get)=>{ const o={}; keys.forEach(r=>{ const v=get(r)||{}; Object.entries(v).forEach(([m,x])=>{ o[m]=(o[m]||0)+(typeof x==='number'?x:0); }); }); return o; };
+  const uAll=k==='수도권'?merge(['서울','경기','인천'],r=>U[r]&&U[r].all):(U[k]&&U[k].all)||{};
+  const uAft=k==='수도권'?merge(['서울','경기','인천'],r=>U[r]&&U[r].after):(U[k]&&U[k].after)||{};
+  const gm=k==='수도권'?(()=>{ const o={}; ['서울','경기','인천'].forEach(r=>Object.entries(G[r]||{}).forEach(([m,v])=>{ o[m]=o[m]||{in:0,out:0,net:0}; ['in','out','net'].forEach(x=>o[m][x]+=v[x]||0); })); return o; })():(G[k]||{});
+  const per=LAB.period||60, cut=(o)=>Object.keys(o).sort().slice(-per);
+  const um=cut(uAll), gmk=cut(gm);
+  const last=(o)=>{ const ks=Object.keys(o).sort(); return ks.length?[ks[ks.length-1],o[ks[ks.length-1]]]:[null,null]; };
+  const [ulm,ulv]=last(uAll), [,ula]=last(uAft); const yAgo=ulm?uAll[String(+ulm.slice(0,4)-1)+ulm.slice(4)]:null;
+  const g12=Object.keys(gm).sort().slice(-12).reduce((s,m)=>s+(gm[m].net||0),0);
+  const sidoOf=k.split(' ')[0]; const rankU=Object.keys(U).filter(r=>r.includes(' ')&&(k==='수도권'||r.startsWith(sidoOf))).map(r=>{ const [,v]=last(U[r].all||{}); return {k:r,v:v||0}; }).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+  const rankG=Object.keys(G).filter(r=>r.includes(' ')&&(k==='수도권'||r.startsWith(sidoOf))).map(r=>({k:r,v:Object.keys(G[r]).sort().slice(-12).reduce((s,m)=>s+(G[r][m].net||0),0)})).sort((a,b)=>b.v-a.v);
+  $('labBody').innerHTML=card('미분양 · '+esc(k),`<div class="lab-row"><select class="search lab-sel" id="unReg">${regs.map(r=>`<option ${r===k?'selected':''}>${esc(r)}</option>`).join('')}</select>${periodChips()}</div>
+    <div class="lab-kpis"><div><small>미분양 (${ulm?ymL(ulm):'-'})</small><b>${ulv!=null?ulv.toLocaleString()+'호':'-'}</b></div><div><small>1년 전보다</small><b>${ulv!=null&&yAgo?pct((ulv/yAgo-1)*100):'-'}</b></div><div><small>준공 후 미분양</small><b>${ula!=null?ula.toLocaleString()+'호':'-'}</b></div><div><small>최근 1년 순이동</small><b style="color:${g12>=0?'#e8364a':'#2f6fd6'}">${(g12>=0?'+':'')+g12.toLocaleString()}명</b></div></div>
+    ${um.length?lines([{name:'미분양',pts:um.map(m=>[m,uAll[m]])},{name:'준공 후 미분양',pts:um.map(m=>[m,uAft[m]??null]),color:'#2f6fd6'}],{xl:ymL,zero:true}):'<div class="empty">이 지역 미분양 자료가 없어요.</div>'}`,
+    '미분양은 분양했는데 팔리지 않은 집, 준공 후 미분양은 다 지었는데도 남은 집이에요(이른바 악성 미분양). 늘면 그 지역 공급이 수요보다 많다는 신호예요.')+
+    (rankU.length?card('지역별 미분양 (최근 달)',`<div class="lab-tbl" style="max-height:420px">${bars(rankU.map(x=>({k:x.k,v:x.v,c:'#2f6fd6'})),{fmt:v=>v.toLocaleString()+'호'})}</div>`):'')+
+    card('인구 이동 · '+esc(k),gmk.length?lines([{name:'순이동 (전입−전출)',pts:gmk.map(m=>[m,gm[m].net])}],{xl:ymL,ref:0,fmt:v=>Math.round(v).toLocaleString()}):'<div class="empty">이 지역 인구 이동 자료가 없어요.</div>','전입보다 전출이 많으면 0 아래로 내려가요. 사람이 꾸준히 들어오는 지역은 집 수요도 받쳐 줘요.')+
+    (rankG.length?card('최근 1년 순이동 순위',`<div class="lab-tbl" style="max-height:460px">${bars(rankG.map(x=>({k:x.k,v:x.v,c:x.v>=0?'#e8364a':'#2f6fd6'})),{fmt:v=>(v>=0?'+':'')+v.toLocaleString()+'명'})}</div>`):'')+
+    `<p class="lab-note">출처: ${esc(K.source||'')} · 받은 날 ${esc(K.updated||'')}</p>`;
+  $('unReg').onchange=e=>{ LAB.ureg=e.target.value; renderLab(); }; bindPeriod();
 },
 async macro(){
   let m=null; try{ m=await getJSON('/hist/macro.json'); }catch(e){}
