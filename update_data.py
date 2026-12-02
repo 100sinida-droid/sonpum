@@ -167,6 +167,32 @@ class Geo:
             json.dump(self.cache, f, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
 
 
+SNAP = "hist/snap.json"
+
+
+def save_snapshot(groups, today):
+    """신고가 다 들어오기 전인 최근 달의 거래 건수가 날마다 어떻게 늘어나는지 기록해 둡니다(거래량 예측에 씀)."""
+    from regions import group_of
+    months = sorted({c[7] for rows in groups.values() for c in rows})[-4:]
+    cnt = defaultdict(lambda: defaultdict(int))
+    for (s, loc, nm), rows in groups.items():
+        gu = " ".join(w for w in loc.split() if re.search(r"[시군구]$", w) and not re.search(r"\d가$", w))
+        for c in rows:
+            m = c[7]
+            if m not in months:
+                continue
+            for k in {s, f"{s} {gu}".strip(), group_of(s), "전국"}:
+                cnt[k][m] += 1
+    old = json.load(open(SNAP, encoding="utf-8")) if os.path.exists(SNAP) else {"snaps": {}}
+    snaps = old.get("snaps", {})
+    snaps[today.isoformat()] = {k: dict(v) for k, v in cnt.items()}
+    keep = sorted(snaps)[-150:]  # 다섯 달 남짓만 보관
+    os.makedirs("hist", exist_ok=True)
+    with open(SNAP, "w", encoding="utf-8") as f:
+        json.dump({"updated": today.isoformat(), "snaps": {d: snaps[d] for d in keep}}, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"  스냅숏 저장: 지역 {len(cnt)}곳, 달 {months}", flush=True)
+
+
 def jitter(name, pos):
     """같은 동의 단지들이 한 점에 겹치지 않도록 이름으로 정해지는 작은 오프셋을 줍니다."""
     h = hashlib.md5(name.encode("utf-8")).digest()
@@ -214,6 +240,12 @@ def main():
             if s:
                 groups[(s, loc, clean(c[5]))].append(c)
         time.sleep(3)
+
+    # 0) 거래량 예측용 스냅숏: 오늘까지 신고된 최근 4개월 계약 건수 (시·도, 시·군·구)
+    try:
+        save_snapshot(groups, today)
+    except Exception as e:  # noqa: BLE001
+        print("  스냅숏 실패:", e, flush=True)
 
     # 1) 있는 단지 갱신
     out, hit, have = [], 0, set()

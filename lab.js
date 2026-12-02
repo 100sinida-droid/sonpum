@@ -8,8 +8,8 @@ const topMatch=(sd,t)=>t==='전체'||t==='전국'||sd===t||(t==='수도권'&&CAP
 const inS=x=>topMatch(String(x).split(' ')[0],LAB.sido);
 const TOPS=has=>['전국','수도권','지방',...SIDO_ORDER].filter(has);
 const BUNDLES=[
-  ['① 시장분석',[['board','전국 현황판'],['multi','시도 멀티분석'],['weekly','주간 증감·랭킹'],['index','가격지수'],['volume','거래량 증감'],['buyer','외지인 거래'],['macro','경제지표'],['afford','구입부담·대출'],['income','소득']]],
-  ['② 지역분석',[['region','지역분석'],['demand','수급·전망'],['supply','입주·분양'],['unsold','미분양·인구이동'],['jr','전세가율'],['jtrend','매매·전세 추이']]],
+  ['① 시장분석',[['board','전국 현황판'],['report','주간 시황'],['policy','정책·규제지역'],['multi','시도 멀티분석'],['weekly','주간 증감·랭킹'],['index','가격지수'],['volume','거래량 증감'],['forecast','거래량 예측'],['landp','토지거래허가'],['buyer','외지인 거래'],['macro','경제지표'],['afford','구입부담·대출'],['income','소득']]],
+  ['② 지역분석',[['region','지역분석'],['plan','도시기본계획'],['demand','수급·전망'],['supply','입주·분양'],['unsold','미분양·인구이동'],['jr','전세가율'],['jtrend','매매·전세 추이']]],
   ['③ 지역비교',[['rcmp','지역 비교'],['rtech','비교 기술분석'],['corr','상승률·상관관계']]],
   ['④ 흐름분석',[['flow','흐름 4분면'],['lead','선도지수'],['agesize','년식·평형 흐름'],['band','세부흐름분석'],['tech','기술적분석']]],
   ['⑤ 아파트분석',[['peak','최고가 대비'],['leader','대장 아파트'],['pop','인구·대장시세'],['tier','급지표'],['cmp','관심단지 비교'],['cxtech','단지 기술분석'],['gap','갭 작은 단지']]],
@@ -122,7 +122,7 @@ window.renderLab=async function(){
   box.innerHTML=`<div class="card"><div class="lab-head"><div><div class="sec-title" style="margin:0"><span class="bar"></span>손품 분석실</div><small style="color:var(--sub)">국토교통부 실거래가 2015년~ <span id="labScope">전국</span> 아파트 매매·전세 <span id="labUp"></span></small></div></div>${tabs}</div><div id="labBody"><div class="empty" style="padding:40px">분석 자료를 불러오는 중…</div></div>`;
   box.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>{ LAB.tab=b.dataset.lt; track('lab',LAB.tab); renderLab(); });
   if(location.protocol==='file:'){ $('labBody').innerHTML='<div class="card mt"><div class="empty">분석실은 사이트를 올린 뒤(https 주소)에서 열려요.</div></div>'; return; }
-  const free=['supply','unsold','income','macro','weekly','buyer','guide','demand','afford','foreign'].includes(LAB.tab); try{ await loadBase(); const sc=$('labScope'); if(sc) sc.textContent=RJ&&RJ.R&&RJ.R['전국']?'전국':'수도권(지방 분석 자료는 모으는 중)'; }catch(e){ if(free){ try{ await VIEWS[LAB.tab](); }catch(e2){ console.error(e2); } return; } $('labBody').innerHTML=`<div class="card mt"><div class="empty">${esc(e.message)}<br><small>그동안 시장·경제지표의 입주·분양, 미분양·인구이동, 시장 지표는 바로 볼 수 있어요.</small></div></div>`; return; }
+  const free=['supply','unsold','income','macro','weekly','buyer','guide','demand','afford','foreign','policy','plan','landp'].includes(LAB.tab); try{ await loadBase(); const sc=$('labScope'); if(sc) sc.textContent=RJ&&RJ.R&&RJ.R['전국']?'전국':'수도권(지방 분석 자료는 모으는 중)'; }catch(e){ if(free){ try{ await VIEWS[LAB.tab](); }catch(e2){ console.error(e2); } return; } $('labBody').innerHTML=`<div class="card mt"><div class="empty">${esc(e.message)}<br><small>그동안 시장·경제지표의 입주·분양, 미분양·인구이동, 시장 지표는 바로 볼 수 있어요.</small></div></div>`; return; }
   $('labUp').textContent='· 자료 기준 '+RJ.updated;
   try{ await (VIEWS[LAB.tab]||VIEWS.peak)(); }catch(e){ console.error(e); $('labBody').innerHTML=`<div class="card mt"><div class="empty">화면을 그리다 문제가 생겼어요: ${esc(e.message)}</div></div>`; }
 };
@@ -583,8 +583,9 @@ async dmap(){
 /* ─────────── 3차: 지역분석 한 화면 · 지역비교 확장 · 비교 기술분석 · 세부흐름 · 시도 멀티 · 전국 현황판 · 전체메뉴 · 출처 ─────────── */
 let XTRA=null;
 async function loadExtra(){ if(XTRA) return XTRA; const g=u=>getJSON(u).catch(()=>null);
-  const [sp,ko,rb,ma]=await Promise.all([g('/hist/supply.json'),g('/hist/kosis.json'),g('/hist/reb.json'),g('/hist/macro.json')]);
-  return XTRA={sp,ko,rb,ma}; }
+  const [sp,ko,rb,ma,poi]=await Promise.all([g('/hist/supply.json'),g('/hist/kosis.json'),g('/hist/reb.json'),g('/hist/macro.json'),g('/hist/poi.json')]);
+  return XTRA={sp,ko,rb,ma,poi}; }
+function poiOf(X,k){ const P=X.poi||{}; const sc=(P.school||{})[k]||null, st=(P.store||{})[k]||null; if(!sc&&!st) return null; const sum=o=>o?Object.values(o).reduce((a,b)=>a+b,0):null; return {school:sum(sc),sc,acad:st?(st['학원']||0):null,clinic:st?(st['병원·의원']||0):null,st}; }
 const GROUPS=['전국','수도권','지방'];
 const isTop=k=>GROUPS.includes(k)||SIDO_ORDER.includes(k);
 const kidsOf=k=>SIDO_ORDER.filter(s=>topMatch(s,k));
@@ -624,7 +625,7 @@ Object.assign(VIEWS,{
 /* ① 지역분석 — 한 지역을 골라 모든 자료를 한 화면에서 */
 async region(){
   const X=await loadExtra(); const k=LAB.reg in RJ.R?LAB.reg:'서울'; LAB.reg=k; const R=RJ.R[k], M=RJ.months;
-  const SUBS=[['sum','요약'],['multi','멀티차트'],['mj','매매·전세'],['q4','4분면'],['supply','공급·입주'],['vol','거래량'],['unsold','미분양'],['jr','전세가율'],['pop','인구·이동'],['inc','소득'],['dm','수급·전망'],['sub','청약'],['tier','급지'],['apt','아파트']];
+  const SUBS=[['sum','요약'],['multi','멀티차트'],['mj','매매·전세'],['q4','4분면'],['supply','공급·입주'],['vol','거래량'],['unsold','미분양'],['jr','전세가율'],['pop','인구·이동'],['inc','소득'],['dm','수급·전망'],['infra','학교·학원·병원'],['sub','청약'],['tier','급지'],['apt','아파트']];
   LAB.rsub=SUBS.some(s=>s[0]===LAB.rsub)?LAB.rsub:'sum';
   const U=unsoldOf(X,k), G=migrOf(X,k), P=popOf(X,k), I=incOf(X,k), SP=supplyOf(X,k);
   const [um,uv]=lastKV(U), [pm,pv]=lastKV(P); const g12=Object.keys(G).sort().slice(-12).reduce((s,m)=>s+(G[m]||0),0);
@@ -688,6 +689,9 @@ async region(){
     const defs=[['매매수급동향 (주간)',X.rb&&X.rb.wsd,wkL(X.rb&&X.rb.wsd),100],['전세수급동향 (주간)',Y.r2&&Y.r2.jsd,wkL(Y.r2&&Y.r2.jsd),100],['전월세전환율 (월)',Y.r2&&Y.r2.conv,prdL,null],['매매거래지수 (월)',Y.r2&&Y.r2.tact,prdL,100],['가격 전망지수 (월)',Y.r2&&Y.r2.outl,prdL,100],['주택구입부담지수 (분기)',Y.k2&&Y.k2.hai,qL(Y.k2&&Y.k2.hai),100]];
     const got=defs.map(([t,src,xl,ref])=>{ const kk=tryK(src); if(!kk) return ''; const it=pickItem(src.R[kk]); const ks=Object.keys(it.s).sort().slice(-104); return card(`${t} · ${esc(kk)}`,lines([{name:it.name,pts:ks.map(p=>[p,it.s[p]]),color:'#6a5ae0'}],{xl,fmt:v=>(+v).toFixed(1),ref}),kk!==k?'시·군·구 자료가 없어 시·도 기준으로 보여 줘요.':''); }).join('');
     body+=got||card('수급·전망','<div class="empty">이 지역 수급·전망 자료를 받아 오는 중이에요.</div>'); }
+  if(sub==='infra'){ const p=poiOf(X,k); const peers=regionKeys().filter(r=>r.split(' ')[0]===k.split(' ')[0]).map(r=>({k:r,p:poiOf(X,r)})).filter(x=>x.p);
+    body+=p?card('생활 인프라 · '+esc(k),`<div class="lab-kpis">${Object.entries(p.sc||{}).map(([t,v])=>kp(t,v.toLocaleString()+'곳')).join('')}${kp('학원',p.acad!=null?p.acad.toLocaleString()+'곳':'-')}${kp('병원·의원',p.clinic!=null?p.clinic.toLocaleString()+'곳':'-')}</div>
+      ${peers.length>1?`<span class="label" style="display:block;margin-top:8px">같은 시·도 학원 수 순위</span>${bars(peers.filter(x=>x.p.acad!=null).sort((a,b)=>b.p.acad-a.p.acad).map(x=>({k:x.k,v:x.p.acad,c:x.k===k?'#e8364a':'#6a5ae0',hi:x.k===k})),{fmt:v=>v.toLocaleString()+'곳'})}`:''}`,'공공데이터포털 학교 위치·상가 정보를 시·군·구별로 셌어요.'):card('생활 인프라','<div class="empty">학교·학원·병원 자료를 받아 오는 중이에요(공공데이터 활용 승인 뒤 채워져요).</div>'); }
   if(sub==='sub'&&X.sp){ const inK=x=>x.r===k||x.r.startsWith(k+' ')||topMatch(x.r.split(' ')[0],k); const sch=X.sp.sch.filter(inK);
     body+=card('다가오는 청약 일정',sch.length?`<div class="lab-tbl"><table class="tr"><tr><th>단지</th><th>접수</th><th>발표</th><th>세대</th><th>입주</th></tr>${sch.slice(0,50).map(x=>`<tr><td><b>${esc(x.n)}</b><br><small style="color:var(--sub)">${esc(x.a)}</small></td><td>${esc(x.rb)}</td><td>${esc(x.w)}</td><td>${x.h.toLocaleString()}</td><td>${x.mv?ymL(x.mv):'-'}</td></tr>`).join('')}</table></div>`:'<div class="empty">곧 열리는 청약이 없어요.</div>'); }
   if(sub==='sum'||sub==='tier'){
@@ -816,7 +820,7 @@ async board(){
 /* 데이터맵 (겹쳐 보는 정보 확장) */
 async dmap(){
   const X=await loadExtra();
-  const MET=[['c1','1년 가격 변동'],['c3','3년 가격 변동'],['ppa','평당 가격'],['jr','전세가율'],['vol','거래량 증감'],['drop','고점 대비'],['age','평균 년식'],['lead','대장 단지 평당가'],['up','2년 입주 예정'],['un','미분양'],['mg','1년 순이동'],['pop','인구'],['inc','1인당 소득'],['wk','주간 변동']];
+  const MET=[['c1','1년 가격 변동'],['c3','3년 가격 변동'],['ppa','평당 가격'],['jr','전세가율'],['vol','거래량 증감'],['drop','고점 대비'],['age','평균 년식'],['lead','대장 단지 평당가'],['up','2년 입주 예정'],['un','미분양'],['mg','1년 순이동'],['pop','인구'],['inc','1인당 소득'],['wk','주간 변동'],['school','학교 수'],['acad','학원 수'],['clinic','병원·의원 수']];
   LAB.met=MET.some(m=>m[0]===LAB.met)?LAB.met:'c1'; const M=RJ.months, end=M.length-1;
   const drops={}, ages={}, leads={}; const yr=new Date().getFullYear(); CX.forEach(c=>{ const k=regOf(c); const s=sum(c); if(s&&s.drop!=null) (drops[k]=drops[k]||[]).push(s.drop); (ages[k]=ages[k]||[]).push(yr-c.built); if(s&&s.ppa) leads[k]=Math.max(leads[k]||0,py(s.ppa)); });
   const medv=a=>{ const s=[...a].sort((x,y)=>x-y); return s.length?s[Math.floor(s.length/2)]:null; };
@@ -833,16 +837,17 @@ async dmap(){
     case 'mg': { const G=migrOf(X,k); return Object.keys(G).length?Object.keys(G).sort().slice(-12).reduce((s,m)=>s+(G[m]||0),0):null; }
     case 'pop': return lastKV(popOf(X,k))[1];
     case 'inc': { const v=incOf(X,k); return v?v.v:null; }
-    case 'wk': return weekChg(X.rb,k,1); } };
+    case 'wk': return weekChg(X.rb,k,1);
+    case 'school': { const p=poiOf(X,k); return p&&p.school; } case 'acad': { const p=poiOf(X,k); return p&&p.acad; } case 'clinic': { const p=poiOf(X,k); return p&&p.clinic; } } };
   const PCT=['c1','c3','vol','drop','wk'];
-  const f=v=>{ switch(LAB.met){ case 'ppa': case 'lead': case 'inc': return Math.round(v).toLocaleString()+'만'; case 'jr': return Math.round(v)+'%'; case 'age': return v.toFixed(0)+'년'; case 'up': return Math.round(v).toLocaleString()+'세대'; case 'un': return Math.round(v).toLocaleString()+'호'; case 'mg': return (v>=0?'+':'')+Math.round(v).toLocaleString()+'명'; case 'pop': return (v/10000).toFixed(1)+'만명'; default: return LAB.met==='wk'?pct(v).replace(/(\.\d)%/,'$1%'):pct(v); } };
+  const f=v=>{ switch(LAB.met){ case 'ppa': case 'lead': case 'inc': return Math.round(v).toLocaleString()+'만'; case 'jr': return Math.round(v)+'%'; case 'age': return v.toFixed(0)+'년'; case 'up': return Math.round(v).toLocaleString()+'세대'; case 'un': return Math.round(v).toLocaleString()+'호'; case 'mg': return (v>=0?'+':'')+Math.round(v).toLocaleString()+'명'; case 'pop': return (v/10000).toFixed(1)+'만명'; case 'school': case 'acad': case 'clinic': return Math.round(v).toLocaleString()+'곳'; default: return LAB.met==='wk'?pct(v).replace(/(\.\d)%/,'$1%'):pct(v); } };
   const rows=regionKeys().filter(k=>inS(k)).map(k=>({k,v:val(k)})).filter(x=>x.v!=null&&isFinite(x.v)).sort((a,b)=>b.v-a.v);
   const vs=rows.map(r=>r.v).sort((a,b)=>a-b), q=p=>vs[Math.min(vs.length-1,Math.floor(p*vs.length))];
   const PAL=['#2f6fd6','#7aa7ec','#c9ccd4','#ff9a7a','#e8364a'];
   const cut=['c1','c3','vol'].includes(LAB.met)?[-10,-2,2,10]:LAB.met==='wk'?[-.1,-.02,.02,.1]:LAB.met==='mg'?[-3000,-300,300,3000]:[q(.2),q(.4),q(.6),q(.8)];
   const colr=v=>PAL[cut.filter(c=>v>c).length];
   const NOTE={c1:'손품 가격지수 기준 최근 12개월 변동이에요.',c3:'손품 가격지수 기준 최근 36개월 변동이에요.',ppa:'최근 12개월 ㎡당 중위 거래가를 평당으로 바꿨어요.',jr:'최근 분기 단지별 전세가율의 중앙값이에요.',vol:'직전 3개월 거래량을 1년 전 같은 기간과 비교했어요.',drop:'지역 안 단지들의 실거래 최고가 대비 지금 가격의 중앙값이에요.',
-    age:'지역 안 단지들의 평균 년식이에요(올해 − 준공연도).',lead:'지역에서 평당가가 가장 높은 단지의 평당가예요.',up:'청약홈 공고 기준 앞으로 24개월 입주 예정 세대수예요.',un:'가장 최근 달 미분양 주택 수예요(KOSIS).',mg:'최근 12개월 전입 − 전출이에요(KOSIS).',pop:'주민등록 인구예요(KOSIS).',inc:'국세청 근로소득 연말정산 총급여 ÷ 인원이에요.',wk:'부동산원 주간 아파트 매매가격지수의 최근 1주 변동이에요.'};
+    age:'지역 안 단지들의 평균 년식이에요(올해 − 준공연도).',lead:'지역에서 평당가가 가장 높은 단지의 평당가예요.',up:'청약홈 공고 기준 앞으로 24개월 입주 예정 세대수예요.',un:'가장 최근 달 미분양 주택 수예요(KOSIS).',mg:'최근 12개월 전입 − 전출이에요(KOSIS).',pop:'주민등록 인구예요(KOSIS).',inc:'국세청 근로소득 연말정산 총급여 ÷ 인원이에요.',wk:'부동산원 주간 아파트 매매가격지수의 최근 1주 변동이에요.',school:'운영 중인 초·중·고등학교 수예요(전국초중등학교위치표준데이터).',acad:'상가정보의 학원 수예요. 학원가가 큰 곳은 학군 수요가 커요.',clinic:'상가정보의 병원·의원 수예요.'};
   $('labBody').innerHTML=card('데이터맵',`<div class="lab-row"><div class="chips">${MET.map(([k,t])=>`<button class="chip ${k===LAB.met?'on':''}" data-met="${k}">${t}</button>`).join('')}</div>${sidoChips()}</div>
     <div class="lab-2"><div>${mapBox(480)}</div><div class="lab-tbl" style="max-height:500px">${rows.length?bars(rows.map(x=>({k:x.k,v:x.v,c:colr(x.v)})),{fmt:f}):'<div class="empty">이 정보는 아직 자료가 없어요.</div>'}</div></div>`,NOTE[LAB.met]+' 지역을 누르면 그 지역 지역분석으로 이동해요.');
   document.querySelectorAll('[data-met]').forEach(b=>b.onclick=()=>{ LAB.met=b.dataset.met; renderLab(); }); bindSido();
@@ -859,7 +864,7 @@ async guide(){
     rcmp:'후보 지역 4곳을 나란히 비교',rtech:'후보 지역의 이동평균 추세를 같은 잣대로',corr:'지역별 상승률과 같이 움직이는 지역',
     flow:'상승·둔화·하락·회복 4분면과 흐름이 바뀐 지역',lead:'비싼 단지 50곳으로 만든 선도지수',agesize:'년식·평형별 가격 흐름',band:'가격대·년식·평형 조건으로 묶은 단지들의 흐름',tech:'지역 가격지수 이동평균·골든크로스',
     peak:'실거래 최고가 대비 지금 가격',leader:'지역별 대장 아파트',pop:'인구와 대장 아파트 시세',tier:'아파트 급지표',cmp:'관심 단지 시세 비교',cxtech:'단지 이동평균 분석',gap:'매매−전세 갭이 작은 단지',
-    dmap:'14가지 정보를 지도에 칠해 비교',honey:'가격·거래량으로 본 시장 순환',season:'거래가 몰리는 달',guide:'이 화면',src:'자료마다 어디서 언제 받는지'};
+    dmap:'14가지 정보를 지도에 칠해 비교',report:'데이터로 매주 자동으로 쓰는 시장 요약',policy:'규제지역·토지거래허가구역 지도와 정책 흐름',plan:'시·도 도시기본계획 요약 (도심·부도심·계획인구)',demand:'부동산원 매매·전세 수급, 전환율, 전망지수',afford:'주택구입부담지수·가계대출·통화량',foreign:'시·군·구 외국인 주민',forecast:'최근 두 달 최종 거래량 추정과 3개월 예측',landp:'토지거래허가 통계와 허가구역',honey:'가격·거래량으로 본 시장 순환',season:'거래가 몰리는 달',guide:'이 화면',src:'자료마다 어디서 언제 받는지'};
   $('labBody').innerHTML=card('전체메뉴 지도',`<p style="margin-bottom:10px">큰 흐름(시장) → 지역 → 비교 → 타이밍 → 단지 순서로 좁혀 가면 돼요.</p><div class="lab-guide">${BUNDLES.map(([b,ts],i)=>`<div class="lg-step"><div class="lg-h">${esc(b)}</div>${ts.map(([k,t])=>`<div class="lg-i" data-lt2="${k}"><b>${esc(t)}</b><small>${esc(D[k]||'')}</small></div>`).join('')}</div>`).join('')}</div>`);
   document.querySelectorAll('[data-lt2]').forEach(b=>b.onclick=()=>{ LAB.tab=b.dataset.lt2; renderLab(); window.scrollTo(0,0); });
 },
@@ -874,6 +879,10 @@ async src(){
     ['시·군·구별 인구 이동·주민등록 인구','국가데이터처 (KOSIS)','매월','매일 새벽','인구·이동, 지역분석',X.ko&&X.ko.updated],
     ['시·군·구별 근로소득','국세청 국세통계 (KOSIS)','매년','매주 일요일','소득',X.ko&&X.ko.updated],
     ['금리·환율·물가·주택가격지수','FRED (미국 세인트루이스 연준 공개 자료)','매월·분기','매주','시장 지표',X.ma&&X.ma.updated],
+    ['전세수급·전월세전환율·거래지수·전망지수','한국부동산원 R-ONE','매주·매월','매주 금요일','수급·전망',''],
+    ['주택구입부담지수·가계대출·통화량·외국인 주민·토지거래허가','한국주택금융공사·한국은행·행정안전부 등 (KOSIS)','분기·매월·매년','매일 새벽','구입부담·대출, 외국인 주민, 토지거래허가',''],
+    ['학교 위치, 학원·병원 상가 정보','공공데이터포털 (교육부 표준데이터, 소상공인시장진흥공단)','수시','매주 일요일','데이터맵, 지역분석',''],
+    ['규제지역·정책, 도시기본계획','정부·시도 발표 (손품협회 정리)','수시','바뀔 때마다','정책·규제지역, 도시기본계획',''],
     ['시·군·구 경계','통계청 (2013년 경계)','-','-','데이터맵·지도',''],
     ['단지 좌표','OpenStreetMap Nominatim','-','새 단지가 생길 때','임장 지도','']];
   $('labBody').innerHTML=card('통계 출처 (공표 주기)',`<div class="lab-tbl"><table class="tr"><tr><th>자료</th><th>출처</th><th>공표 주기</th><th>손품협회 갱신</th><th>쓰는 화면</th><th>마지막 받은 날</th></tr>${T.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td><small>${esc(r[4])}</small></td><td>${esc(r[5]||'-')}</td></tr>`).join('')}</table></div>`,
@@ -959,6 +968,108 @@ async macro(){
     list.map(s=>card(esc(s.name)+(s.unit?` <small style="color:var(--sub);font-weight:500">(${esc(s.unit)})</small>`:''),lines([{name:s.name,pts:pick(s)}],{xl:ymL,fmt:v=>(+v).toLocaleString(undefined,{maximumFractionDigits:2})}),s.note?esc(s.note):'')).join('')+`<p class="lab-note">출처: ${esc(m.source||'')} · 기준 ${esc(m.updated||'')}</p>`;
   document.querySelectorAll('[data-mp]').forEach(b=>b.onclick=()=>{ LAB.mper=+b.dataset.mp; renderLab(); });
   document.querySelectorAll('[data-mg]').forEach(b=>b.onclick=()=>{ LAB.mg=b.dataset.mg; renderLab(); });
+},
+});
+
+/* ─────────── 5차: 정책·규제지역 · 도시기본계획 위키 · 주간 자동 시황 ─────────── */
+Object.assign(VIEWS,{
+async policy(){
+  let P=null; try{ P=await getJSON('/content/policy.json'); }catch(e){}
+  if(!P){ $('labBody').innerHTML=card('부동산 정책·규제지역','<div class="empty">정책 자료를 불러오지 못했어요.</div>'); return; }
+  const mark=v=>v?'<b style="color:#e8364a">●</b>':'<span style="color:#c9ccd4">-</span>';
+  const vmap=Object.fromEntries(P.regions.map(r=>[r.k,r.tg+r.jj+r.th]));
+  $('labBody').innerHTML=card('규제지역·토지거래허가구역 현황',`<div class="lab-2"><div>${mapBox(440)}</div><div class="lab-tbl" style="max-height:460px"><table class="tr"><tr><th>지역</th><th>투기과열</th><th>조정대상</th><th>토지거래허가</th><th>지정</th></tr>${P.regions.map(r=>`<tr data-pr="${esc(r.k)}" style="cursor:pointer"><td><b>${esc(r.k)}</b><br><small style="color:var(--sub)">${esc(r.batch||'')}</small></td><td>${mark(r.tg)}</td><td>${mark(r.jj)}</td><td>${mark(r.th)}${r.th_period?`<br><small style="color:var(--sub)">${esc(r.th_period)}</small>`:''}</td><td><small>${esc(r.since)}</small></td></tr>`).join('')}</table></div></div>`,
+    esc(P.note)+' 지역을 누르면 그 지역 지역분석으로 이동해요.')+
+    card('규제지역에서 달라지는 것',`<div class="lab-tbl"><table class="tr">${P.rules.map(([t,d])=>`<tr><th style="white-space:nowrap">${esc(t)}</th><td>${esc(d)}</td></tr>`).join('')}</table></div>`,'대출·세금은 집값, 소득, 보유 주택 수에 따라 달라져요. 실제 거래 전에는 금융기관·세무 전문가와 상담하세요.')+
+    card('최근 부동산 정책 흐름',`<div class="lab-timeline">${[...P.timeline].reverse().map(([d,t,x])=>`<div class="lt-i"><small>${esc(d)}</small><b>${esc(t)}</b><p>${esc(x)}</p></div>`).join('')}</div>`)+
+    card('공식 자료',`<div class="chips">${P.links.map(([t,u])=>`<a class="chip" href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join('')}</div>`,'기준일 '+esc(P.updated));
+  document.querySelectorAll('[data-pr]').forEach(t=>t.onclick=()=>{ const k=t.dataset.pr; LAB.reg=RJ.R[k]?k:(RJ.R[k.split(' ').slice(0,2).join(' ')]?k.split(' ').slice(0,2).join(' '):k.split(' ')[0]); LAB.tab='region'; LAB.rsub='sum'; renderLab(); window.scrollTo(0,0); });
+  const colr=v=>v>=3?'#e8364a':v>=2?'#ff8a95':'#ffd0d6';
+  await drawPolys(vmap,colr,()=>'규제',`<span><i style="background:#e8364a"></i>투기과열·조정대상·토지거래허가 3중 규제</span>`,k=>{ LAB.reg=RJ.R[k]?k:LAB.reg; LAB.tab='region'; renderLab(); });
+},
+async plan(){
+  let D=null; try{ D=await getJSON('/content/plans.json'); }catch(e){}
+  if(!D){ $('labBody').innerHTML=card('도시기본계획','<div class="empty">자료를 불러오지 못했어요.</div>'); return; }
+  const sidos=[...new Set(D.plans.map(p=>p.sido))]; LAB.psd=sidos.includes(LAB.psd)?LAB.psd:'전체';
+  const list=D.plans.filter(p=>LAB.psd==='전체'||p.sido===LAB.psd);
+  $('labBody').innerHTML=card('도시기본계획 위키',`<div class="chips">${['전체',...sidos].map(s=>`<button class="chip ${s===LAB.psd?'on':''}" data-psd="${s}">${s}</button>`).join('')}</div>
+    <div class="lab-plans mt">${list.map(p=>`<div class="lp"><div class="lp-h"><b>${esc(p.name)}</b><span class="tag2 ${/확정|승인/.test(p.status)?'red':''}">${esc(p.status)}</span></div>
+      ${p.vision?`<p class="lp-v">“${esc(p.vision)}”</p>`:''}${p.pop?`<p><small>계획인구</small> <b>${esc(p.pop)}</b></p>`:''}${p.structure?`<p><small>공간구조</small><br>${esc(p.structure)}</p>`:''}
+      ${p.points&&p.points.length?`<ul>${p.points.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<a href="${esc(p.link)}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700">원문 보러 가기 ↗</a></div>`).join('')}</div>`,
+    esc(D.note)+' 도시기본계획의 도심·부도심은 앞으로 업무·상업 기능과 교통이 모일 곳이라, 장기 입지를 볼 때 기준이 돼요.')+
+    card('이 지역 이야기 나누기',`<p>계획에서 빠진 내용이나 새 소식을 알고 계시면 라운지 「투자분석」 게시판에 남겨 주세요. 확인해서 위키에 반영할게요.</p><button class="btn sm mt" id="plGo">라운지로 가기</button>`);
+  document.querySelectorAll('[data-psd]').forEach(b=>b.onclick=()=>{ LAB.psd=b.dataset.psd; renderLab(); });
+  $('plGo').onclick=()=>go('lounge');
+},
+/* 주간 시황 — 손품협회 데이터로 매주 자동으로 쓰는 시장 요약 */
+async report(){
+  const X=await loadExtra(); const W=X.rb; const top=RJ.R['전국']?'전국':'수도권';
+  const wk=(k,b=1)=>weekChg(W,k,b); const ws=weekSeries(W,'wsale',top)||weekSeries(W,'wsale','수도권');
+  const wks=ws?Object.keys(ws).sort():[]; const lw=wks.length?((W.wsale.labels||{})[wks[wks.length-1]]||wks[wks.length-1]):'';
+  const f=v=>v==null?'-':(v>=0?'+':'')+v.toFixed(2)+'%';
+  const word=v=>v==null?'':v>=.15?'크게 올랐어요':v>=.03?'올랐어요':v>-.03?'보합이었어요':v>-.15?'내렸어요':'크게 내렸어요';
+  const sidos=SIDO_ORDER.filter(k=>weekSeries(W,'wsale',k)).map(k=>({k,v:wk(k)})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v);
+  const gus=regionKeys().filter(k=>weekSeries(W,'wsale',k)).map(k=>({k,v:wk(k),v4:wk(k,4)})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v);
+  const streak=(k)=>{ const s=weekSeries(W,'wsale',k); if(!s) return 0; const ks=Object.keys(s).sort(); let n=0; for(let i=ks.length-1;i>0;i--){ if(s[ks[i]]>s[ks[i-1]]) n++; else break; } return n; };
+  const mo=regionKeys().map(k=>({k,v:idxChg(k,3)})).filter(x=>x.v!=null&&RJ.R[x.k].n.slice(-13,-1).reduce((a,b)=>a+b,0)>=60).sort((a,b)=>b.v-a.v);
+  const vol=volChg(top); const U=unsoldOf(X,top); const uk=Object.keys(U).sort(); const ul=uk.length?U[uk[uk.length-1]]:null, ul1=uk.length>1?U[uk[uk.length-2]]:null;
+  const SP=supplyOf(X,top); const up3=sumRange(SP.mv,ymAdd(0),ymAdd(3)), upY=sumRange(SP.mv,ymAdd(0),ymAdd(12));
+  const soon=X.sp?X.sp.sch.filter(x=>x.rb&&x.rb>=new Date().toISOString().slice(0,10)).length:0;
+  const flows=regionKeys().map(k=>({k,p:phaseOf(k)})).filter(x=>x.p); const cnt=['상승','둔화','하락','회복'].map(p=>[p,flows.filter(x=>x.p===p).length]);
+  const P=[];
+  if(ws){ P.push(`<p>📅 <b>${esc(lw)}</b> 기준 한국부동산원 주간 아파트 매매가격은 ${top}에서 <b>${f(wk(top))}</b>로 ${word(wk(top))}. ${wk('지방')!=null?`지방은 <b>${f(wk('지방'))}</b>로 ${word(wk('지방'))}.`:''} ${streak(top)>=2?`${top}은 <b>${streak(top)}주 연속</b> 올랐어요.`:''}</p>`);
+    if(sidos.length) P.push(`<p>시·도 중에서는 <b>${sidos.slice(0,3).map(x=>`${x.k}(${f(x.v)})`).join(', ')}</b>가 많이 올랐고, ${sidos.slice(-2).reverse().map(x=>`${x.k}(${f(x.v)})`).join(', ')}가 가장 약했어요.</p>`);
+    if(gus.length) P.push(`<p>시·군·구에서는 <b>${gus.slice(0,5).map(x=>`${x.k}(${f(x.v)})`).join(', ')}</b>가 이번 주 상승 상위였어요. 반대로 ${gus.slice(-3).reverse().map(x=>`${x.k}(${f(x.v)})`).join(', ')}는 내림 폭이 컸어요.</p>`); }
+  P.push(`<p>📈 실거래로 만든 손품 지수는 최근 3개월 동안 <b>${mo.slice(0,5).map(x=>`${x.k}(${pct(x.v)})`).join(', ')}</b> 순으로 많이 올랐어요. ${top} 전체는 1년 동안 ${pct(idxChg(top,12)||0)} 움직였어요.</p>`);
+  if(vol!=null) P.push(`<p>🔁 ${top} 아파트 거래량은 최근 3개월이 1년 전 같은 기간보다 <b>${pct(vol)}</b> ${vol>=0?'많아요':'적어요'}. ${Math.abs(vol)>=20?(vol>=0?'거래가 눈에 띄게 살아나고 있어요.':'거래가 많이 줄어 관망세가 짙어요.'):''}</p>`);
+  P.push(`<p>🧭 지역 흐름 4분면으로 보면 상승 ${cnt[0][1]}곳, 둔화 ${cnt[1][1]}곳, 하락 ${cnt[2][1]}곳, 회복 ${cnt[3][1]}곳이에요.</p>`);
+  if(ul!=null) P.push(`<p>🏚️ ${top} 미분양은 ${ymL(uk[uk.length-1])} 기준 <b>${ul.toLocaleString()}호</b>로 전달보다 ${ul1?(ul>=ul1?`${(ul-ul1).toLocaleString()}호 늘었어요`:`${(ul1-ul).toLocaleString()}호 줄었어요`):'-'}.</p>`);
+  P.push(`<p>🏗️ 앞으로 3개월 동안 ${top}에 <b>${up3.toLocaleString()}세대</b>, 12개월 동안 ${upY.toLocaleString()}세대가 입주할 예정이고, 곧 접수가 열리는 청약은 ${soon}건이에요.</p>`);
+  $('labBody').innerHTML=card(`이번 주 부동산 시황 <small style="color:var(--sub);font-weight:500">${esc(lw)}</small>`,`<div class="lab-report">${P.join('')}</div><button class="btn sm mt" id="rpShare">📤 시황 공유하기</button>`,
+    '손품협회가 부동산원 주간 지수, 국토부 실거래, 미분양, 청약홈 자료로 매주 자동으로 쓰는 요약이에요. 사람이 쓴 전망이 아니며 투자 권유가 아닙니다.')+
+    `<div class="lab-2">${card('이번 주 상승 상위',gus.length?bars(gus.slice(0,10).map(x=>({k:x.k,v:x.v,c:'#e8364a'})),{fmt:f}):'<div class="empty">주간 자료 준비 중</div>')}${card('4주 누적 상승 상위',gus.length?bars([...gus].filter(x=>x.v4!=null).sort((a,b)=>b.v4-a.v4).slice(0,10).map(x=>({k:x.k,v:x.v4,c:'#ff7a45'})),{fmt:f}):'<div class="empty">주간 자료 준비 중</div>')}</div>`;
+  $('rpShare').onclick=()=>{ const t=$('labBody').querySelector('.lab-report').innerText.replace(/\n+/g,'\n'); copy(`🏠 손품협회 이번 주 시황 (${lw})\n${t.slice(0,600)}\n👉 ${location.origin}/?v=lab`); };
+},
+});
+
+/* ─────────── 6차: 거래량 예측 · 토지거래허가 ─────────── */
+Object.assign(VIEWS,{
+/* 거래량 예측: ① 신고가 덜 들어온 최근 두 달의 최종 거래량 추정 ② 앞으로 3개월 계절 예측 */
+async forecast(){
+  let SN=null; try{ SN=await getJSON('/hist/snap.json'); }catch(e){}
+  const M=RJ.months; const keys=[...TOPS(k=>RJ.R[k]),...regionKeys()]; const k=keys.includes(LAB.freg)?LAB.freg:(RJ.R['전국']?'전국':'서울'); LAB.freg=k; const R=RJ.R[k];
+  const today=new Date(); const L=30; // 신고 기한 30일
+  // 신고 완료율: 그 달 계약이 오늘까지 얼마나 신고됐을지 (하루 계약이 고르고, 신고는 계약 뒤 30일 안에 고르게 들어온다고 보고 계산)
+  const doneRate=(ym)=>{ const y=+ym.slice(0,4), m=+ym.slice(4)-1; const first=new Date(y,m,1), dim=new Date(y,m+1,0).getDate(); let s=0; for(let d=1;d<=dim;d++){ const t=(today-new Date(y,m,d))/864e5; s+=t<=0?0:Math.min(1,t/L); } return s/dim; };
+  const snaps=SN&&SN.snaps?Object.keys(SN.snaps).sort():[]; const lastSnap=snaps.length?SN.snaps[snaps[snaps.length-1]]:null;
+  const ym0=ymAdd(0), ym1=ymAdd(-1), ym2=ymAdd(-2);
+  const obs=m=>{ if(lastSnap&&lastSnap[k]&&lastSnap[k][m]!=null) return lastSnap[k][m]; const i=M.indexOf(m); return i>=0?R.n[i]:null; };
+  // 과거 같은 달의 계절성 + 최근 12개월 수준으로 앞으로 3개월 예측
+  const n=R.n, full=n.slice(0,-1); const avg12=full.slice(-12).reduce((a,b)=>a+b,0)/12; const sAvg=R.season.reduce((a,b)=>a+b,0)/12||1;
+  const fc=[1,2,3].map(i=>{ const m=ymAdd(i); const mo=+m.slice(4); return [m,Math.round(avg12*(R.season[mo-1]/sAvg))]; });
+  const nowRows=[ym2,ym1,ym0].map(m=>{ const o=obs(m), r=doneRate(m); return {m,o,r,est:o!=null&&r>0.05?Math.round(o/r):null}; });
+  // 스냅숏으로 그 달 건수가 날마다 늘어난 모습
+  const grow=m=>snaps.map(d=>[d.slice(5),SN.snaps[d][k]&&SN.snaps[d][k][m]]).filter(x=>x[1]!=null);
+  const hist=M.slice(-25,-1).map((m,j)=>[m,n[n.length-25+j]]);
+  $('labBody').innerHTML=card('거래량 예측 · '+esc(k),`<div class="lab-row"><select class="search lab-sel" id="fcReg">${keys.map(x=>`<option ${x===k?'selected':''}>${esc(x)}</option>`).join('')}</select></div>
+    <div class="lab-tbl"><table class="tr"><tr><th>계약월</th><th>지금까지 신고</th><th>신고 완료율 (추정)</th><th>최종 예상 거래량</th></tr>${nowRows.map(r=>`<tr><td><b>${ymL(r.m)}</b></td><td>${r.o!=null?r.o.toLocaleString()+'건':'-'}</td><td>${Math.round(r.r*100)}%</td><td><b style="color:var(--accent)">${r.est!=null?r.est.toLocaleString()+'건':'추정하기 일러요'}</b></td></tr>`).join('')}</table></div>
+    ${lines([{name:'실제 거래량',pts:hist,color:'#8a909b'},{name:'최근 달 최종 예상',pts:nowRows.filter(r=>r.est!=null).map(r=>[r.m,r.est]),color:'#e8364a',dash:1},{name:'앞으로 3개월 예측',pts:[...(nowRows[2].est!=null?[[nowRows[2].m,nowRows[2].est]]:[]),...fc],color:'#6a5ae0',dash:1}],{xl:ymL,zero:true,legend:true,labels:[...new Set([...hist.map(x=>x[0]),...nowRows.map(r=>r.m),...fc.map(x=>x[0])])]})}`,
+    '실거래 신고는 계약 뒤 30일 안에 하므로 최근 두 달은 아직 덜 잡혀요. 신고가 날마다 고르게 들어온다고 보고 최종 거래량을 거꾸로 계산했어요(신고 완료율 20% 아래는 오차가 커요). 앞으로 3개월은 최근 12개월 평균에 해마다 같은 달의 계절성을 곱한 단순 예측이에요.')+
+    (snaps.length>1?card('이번 달 신고 건수가 늘어나는 모습 (날마다 찍은 스냅숏)',lines([ym1,ym0].map((m,i)=>({name:ymL(m)+' 계약',pts:grow(m),color:COLORS[i]})).filter(s=>s.pts.length),{legend:true,zero:true}),'매일 새벽 실거래 자료를 받을 때마다 최근 달 건수를 기록해요. 쌓일수록 예측이 정확해져요.'):'')+
+    card('앞으로 3개월 예상 거래량',bars(fc.map(([m,v])=>({k:ymL(m),v,c:'#6a5ae0'})),{fmt:v=>v.toLocaleString()+'건'}),'참고용 추정치예요.');
+  $('fcReg').onchange=e=>{ LAB.freg=e.target.value; renderLab(); };
+},
+/* 토지거래허가 현황 */
+async landp(){
+  const Y=await loadExtra2(); const T=Y.k2&&Y.k2.thp; let P=null; try{ P=await getJSON('/content/policy.json'); }catch(e){}
+  let body='';
+  if(T&&T.R){ const regs=orderRegs(availRegions(T)); const k=regs.includes(LAB.treg)?LAB.treg:regs[0]; LAB.treg=k; const d=T.R[k]||{}; const items=Object.keys(d);
+    const xl=T.prd==='Y'?(p=>p):prdL;
+    body+=card(`토지거래허가 현황 · ${esc(k)}`,`<div class="lab-row">${regPick('tpReg',regs,k)}</div>${items.slice(0,6).map((it,i)=>{ const ks=Object.keys(d[it]).sort(); return `<span class="label" style="display:block;margin-top:8px">${esc(it)}</span>`+lines([{name:it,pts:ks.map(p=>[p,d[it][p]]),color:COLORS[i%COLORS.length]}],{xl,fmt:v=>Math.round(v).toLocaleString(),h:150}); }).join('')}`,
+      `토지거래허가구역에서 허가를 받은 건수와 면적이에요. 신청이 늘면 그 지역에 사려는 사람이 늘었다는 신호예요. 자료: ${esc(T.table||'')} (단위 ${esc(T.unit||'')})`);
+  } else body+=card('토지거래허가 현황','<div class="empty">토지거래허가 통계를 받아 오는 중이에요. 매일 새벽에 새로 받아 와요.</div>');
+  if(P) body+=card('지금 토지거래허가구역 (아파트)',`<div class="lab-tbl"><table class="tr"><tr><th>지역</th><th>기간</th><th>지정</th></tr>${P.regions.filter(r=>r.th).map(r=>`<tr><td><b>${esc(r.k)}</b></td><td>${esc(r.th_period||'')}</td><td><small>${esc(r.batch||'')}</small></td></tr>`).join('')}</table></div>`,'이 구역에서 아파트를 사려면 허가를 받고 2년 동안 직접 살아야 해요. 정책·규제지역 탭에서 지도로 볼 수 있어요.');
+  $('labBody').innerHTML=body; if($('tpReg')) $('tpReg').onchange=e=>{ LAB.treg=e.target.value; renderLab(); };
 },
 });
 

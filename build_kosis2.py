@@ -4,6 +4,7 @@
   - loan  : 지역별 가계대출 잔액 (한국은행, 월, 시·도)
   - m2    : 통화량 M2 (한국은행, 월, 전국)
   - frgn  : 시·군·구 외국인 주민 수 (행정안전부, 연)
+  - thp   : 토지거래허가 현황 (허가·불허가 건수·면적)
 
 통계표 번호를 미리 알 수 없어 이름으로 찾고, 찾은 후보와 분류 예시를 로그에 남깁니다.
 실행: KOSIS_KEY=인증키 python build_kosis2.py
@@ -124,6 +125,7 @@ def main():
         "hai": dict(words=["주택구입부담지수", "주택구입부담지수 지역별"], must=["구입부담"], prefer=("지역",), years=12, prds=("Q", "M", "Y"), min_regions=5),
         "loan": dict(words=["지역별 가계대출", "예금취급기관 가계대출 지역별", "가계대출 지역"], must=["가계", "대출"], prefer=("지역",), years=10, prds=("M", "Q"), min_regions=5),
         "m2": dict(words=["통화 및 유동성 M2", "M2 광의통화", "광의통화"], must=["M2"], avoid=("구성",), years=12, prds=("M",)),
+        "thp": dict(words=["토지거래허가 현황", "토지거래허가", "토지거래 허가 현황"], must=["토지거래"], prefer=("허가", "현황"), years=10, prds=("M", "Y")),
         "frgn": dict(words=["외국인주민 현황 시군구", "지방자치단체 외국인주민 현황", "시군구별 외국인주민"], must=["외국인"], prefer=("시군구", "지방자치단체"), years=8, prds=("Y",), min_regions=50),
     }
     only = sys.argv[1:]
