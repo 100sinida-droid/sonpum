@@ -1,0 +1,33 @@
+name: 손품협회 주간지수·외지인 거래 갱신
+
+on:
+  schedule:
+    - cron: "27 7 * * 4"   # 매주 목요일 오후 4시 27분 (부동산원 주간 동향 발표 뒤)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  reb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TZ: Asia/Seoul
+      REB_KEY: ${{ secrets.REB_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - run: python build_reb.py
+      - name: 바뀐 데이터 올리기
+        run: |
+          git config user.name "sonpum-bot"
+          git config user.email "sonpum-bot@users.noreply.github.com"
+          [ -f hist/reb.json ] && git add hist/reb.json
+          git diff --cached --quiet && echo "변경 없음" && exit 0
+          git commit -m "주간지수·외지인 거래 갱신 $(date +%F)"
+          git pull --rebase
+          git push
