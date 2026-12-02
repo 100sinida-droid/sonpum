@@ -131,7 +131,7 @@ async function load(){
   if(DEMO){ DATA=demoData(DAYS); return draw(); }
   if(!TOKEN) return loginView();
   $('app').innerHTML='<div class="empty" style="padding:60px">불러오는 중…</div>';
-  try{ await api('admin/exclude',{method:'POST',body:{vid:myVid()}}).catch(()=>{}); DATA=await api('admin/stats?days='+DAYS); draw(); }
+  try{ await api('admin/exclude',{method:'POST',body:{vid:myVid()}}).catch(()=>{}); DATA=await api('admin/stats?days='+DAYS); draw(); loadInq(); }
   catch(e){ if(e.status===403){ TOKEN=null; try{ localStorage.removeItem('sonpum_admin'); }catch(x){} return loginView('다시 로그인해 주세요'); } $('app').innerHTML=`<div class="card login">${esc(e.message)}<br><br><a href="?demo=1" style="color:var(--sub)">예시 화면 보기</a></div>`; }
 }
 
@@ -235,6 +235,13 @@ function draw(){
 load();
 setInterval(()=>{ if(!DEMO&&TOKEN&&!document.hidden&&DATA) api('admin/stats?days='+DAYS).then(x=>{ DATA=x; const y=scrollY; draw(); scrollTo(0,y); }).catch(()=>{}); },60000);
 }
+
+async function loadInq(){ let r; try{ r=await api('admin/inquiries'); }catch(e){ return; }
+  let box=document.getElementById('inqBox'); if(!box){ box=document.createElement('div'); box.id='inqBox'; box.className='card'; box.style.marginTop='16px'; $('app').appendChild(box); }
+  const T=t=>new Date(t+9*3600e3).toISOString().replace('T',' ').slice(5,16);
+  box.innerHTML=`<h3>1:1 문의 <small style="color:var(--dim);font-weight:500">${r.items.filter(x=>!x.done).length}건 미처리 · 메일 발송 ${r.mailOn?'켜짐':'꺼짐(RESEND_API_KEY·INQUIRY_TO 설정 필요)'}</small></h3>`+
+    (r.items.length?`<div style="overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">${r.items.map(x=>`<tr style="border-top:1px solid var(--line);${x.done?'opacity:.5':''}"><td style="padding:8px;white-space:nowrap;vertical-align:top">${T(x.created)}<br><small>${esc(x.cat)}</small></td><td style="padding:8px;vertical-align:top"><a href="mailto:${esc(x.email)}?subject=${encodeURIComponent('[손품협회] 문의 답변드립니다')}">${esc(x.email)}</a> ${x.mailed?'📨':''}<div style="white-space:pre-wrap;margin-top:4px">${esc(x.body)}</div></td><td style="padding:8px;vertical-align:top"><label style="white-space:nowrap"><input type="checkbox" data-inqd="${x.id}" ${x.done?'checked':''}> 처리</label></td></tr>`).join('')}</table></div>`:'<p style="color:var(--dim)">아직 문의가 없어요.</p>');
+  box.querySelectorAll('[data-inqd]').forEach(c=>c.onchange=async()=>{ await api('admin/inquiries',{method:'POST',body:{id:+c.dataset.inqd,done:c.checked}}).catch(()=>{}); loadInq(); }); }
 </script>
 </body>
 </html>

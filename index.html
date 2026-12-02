@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>손품협회 · 부동산 유료 사이트 기능을 무료로 | 전국 아파트 실거래가·분석</title>
-<meta name="description" content="부동산 유료 분석 사이트에서 돈 내고 보던 기능을 무료로. 전국 아파트 실거래가, 전세가율, 고점 대비 하락률, 미분양·입주 물량, 인구이동, 소득, 규제지역, 위성·지적편집도 데이터맵까지 47가지 분석을 회원가입 없이 볼 수 있어요.">
+<title>손품협회 · 부동산 관련된 모든 정보가 모여 있습니다 | 전국 아파트 실거래가·분석</title>
+<meta name="description" content="부동산 관련된 모든 정보가 모여 있습니다. 전국 아파트 실거래가, 전세가율, 고점 대비 하락률, 미분양·입주 물량, 인구이동, 소득, 규제지역, 위성·지적편집도 데이터맵까지 47가지 분석을 회원가입 없이 무료로 볼 수 있어요.">
 <meta name="keywords" content="아파트 실거래가,아파트 시세,전국 아파트 시세,랜선 임장,임장 영상,서울 아파트,경기 아파트,인천 아파트,부산 아파트,대구 아파트,광주 아파트,대전 아파트,울산 아파트,세종 아파트,제주 아파트,대장 아파트,부동산 커뮤니티,집값 맞히기">
 <link rel="canonical" href="https://sonpum.pages.dev/">
 <meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="손품협회">
-<meta property="og:title" content="손품협회 · 부동산 유료 사이트 기능, 여기선 전부 무료">
+<meta property="og:title" content="손품협회 · 부동산 관련된 모든 정보가 모여 있습니다">
 <meta property="og:description" content="실거래가·전세가율·미분양·입주·인구·소득·데이터맵까지 47가지 부동산 분석을 무료로. 회원가입 없이 바로 보세요.">
 <meta property="og:image" content="https://sonpum.pages.dev/og.png">
 <meta property="og:image:width" content="1200">
@@ -416,6 +416,16 @@ textarea.memo{width:100%;background:var(--panel2);border:1px solid var(--line);c
 .lab-free{display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:linear-gradient(90deg,#141a2e,#2a1f4e);color:#fff;border-radius:99px;padding:5px 12px;font-size:12.5px;font-weight:700}
 .lab-free b{color:#ffd76a}
 @media(max-width:900px){.fhero{padding:24px 18px 18px;border-radius:18px}.fhero h2{font-size:25px}.fnums{grid-template-columns:repeat(3,1fr)}.fnum b{font-size:19px}.fgrid{grid-template-columns:repeat(2,1fr)}.fvs{grid-template-columns:1fr}.fcard{min-height:96px;padding:12px}.fcard .tg{position:static;margin-bottom:6px}.fsec-h h3{font-size:19px}}
+.side-inq{margin:8px 12px 0;padding:10px 12px;border-radius:12px;border:1px dashed var(--line);background:#fff;color:var(--sub);font-weight:700;font-size:14px;text-align:left}
+.side-inq:hover{color:var(--accent);border-color:var(--accent)}
+.freebar .fb-go{display:flex;gap:12px;align-items:center}.freebar .fb-go a{cursor:pointer;color:#fff}.freebar .fb-inq{background:#ffffff22;border-radius:99px;padding:4px 10px}
+.finq p{color:var(--sub);font-size:14px;margin-bottom:8px}.finq ul{padding:0;margin:0 0 8px}.finq li{list-style:none;font-size:13.5px;padding:3px 0}
+.modal.inq{max-width:480px;max-height:92vh;overflow:auto}
+.modal.inq label{display:block;font-size:13px;font-weight:700;margin:2px 0 6px}.modal.inq label i{font-style:normal;color:var(--accent);font-size:11px;margin-left:4px}
+.modal.inq select,.modal.inq textarea{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px;font-size:15px;margin-bottom:12px;outline:none;font-family:inherit;resize:vertical}
+.modal.inq label.agree{font-weight:500;color:var(--sub);display:flex;gap:8px;align-items:flex-start;margin-bottom:10px}.modal.inq label.agree input{width:auto;margin:2px 0 0}
+.inq-msg{font-size:13.5px;margin-bottom:10px;min-height:1px}.inq-msg.bad{color:var(--accent)}.inq-msg.ok{color:var(--good)}
+.btn.ghost2{background:var(--panel2);color:var(--text)}
 </style>
 </head>
 <body>
@@ -423,6 +433,7 @@ textarea.memo{width:100%;background:var(--panel2);border:1px solid var(--line);c
   <aside class="side">
     <div class="logo" data-go="home"><div class="logo-mark">🏠</div><div class="logo-text"><b>손품협회</b><span>전국 랜선 임장 클럽</span></div></div>
     <nav class="nav" id="sideNav"></nav>
+    <button class="side-inq" data-inq="1">✉️ 1:1 문의</button>
     <div class="side-me" data-go="me" id="sideMe"></div>
   </aside>
   <main class="main">
@@ -434,13 +445,13 @@ textarea.memo{width:100%;background:var(--panel2);border:1px solid var(--line);c
         <span class="pill">XP <b id="pXp">0</b></span>
       </div>
     </div>
-    <div class="freebar hide" id="freeBar" data-go="home" data-fanchor="1">💎 부동산 <b>유료 사이트 기능 <span class="fcnt">47</span>가지</b>를 무료로 · 회원가입 없이 · 이용료 0원<span class="fb-go">전체 기능 보기 ›</span></div>
+    <div class="freebar hide" id="freeBar"><span data-go="home" data-fanchor="1" style="cursor:pointer">🏠 <b>부동산 관련된 모든 정보가 모여 있습니다</b> · 분석·조회 <span class="fcnt">47</span>가지 · 회원가입 없이 무료</span><span class="fb-go"><a data-go="home" data-fanchor="1">전체 정보 보기 ›</a><a data-inq="1" class="fb-inq">✉️ 1:1 문의</a></span></div>
 
     <section class="view" id="v-home">
       <div class="fhero">
-        <span class="eyebrow">💸 부동산 유료 사이트 기능, 무료로 풀었어요</span>
-        <h2>돈 내고 보던 부동산 분석,<br>여기선 <em>전부 무료</em>예요</h2>
-        <p class="sub">실거래가·전세가율·고점 대비 하락률부터 미분양·입주 물량·인구이동·소득·규제지역까지. 유료 분석 사이트에서 보던 화면을 <b>회원가입 없이</b> 바로 보세요.</p>
+        <span class="eyebrow">🏠 실거래가부터 공급·인구·소득까지 한곳에</span>
+        <h2>부동산 관련된 모든 정보가<br><em>여기 다 모여 있습니다</em></h2>
+        <p class="sub">실거래가·전세가율·고점 대비 하락률부터 미분양·입주 물량·인구이동·소득·규제지역까지. 필요한 부동산 정보를 <b>회원가입 없이 무료로</b> 바로 보세요.</p>
         <form class="msearch" id="mSearch"><input id="mQ" placeholder="아파트 이름이나 동네를 입력하세요 (예: 송도, 잠실엘스)" autocomplete="off"><button>찾기</button></form>
         <div class="fnums">
           <div class="fnum"><b><span data-cnt="9500" id="heroN">9,500</span><small>곳</small></b><span>전국 아파트 단지</span></div>
@@ -452,14 +463,15 @@ textarea.memo{width:100%;background:var(--panel2);border:1px solid var(--line);c
         </div>
       </div>
       <div class="card fsec" id="fCatalog">
-        <div class="fsec-h"><div><h3>유료 사이트에 있던 기능 <em><span class="fcnt">47</span>가지</em>, 전부 열어 뒀어요</h3><p>카드를 누르면 바로 그 화면으로 가요. 매일·매주 공공데이터로 자동 갱신돼요.</p></div></div>
+        <div class="fsec-h"><div><h3>부동산 정보 <em><span class="fcnt">47</span>가지</em>, 한곳에서 보세요</h3><p>카드를 누르면 바로 그 화면으로 가요. 매일·매주 공공데이터로 자동 갱신돼요.</p></div></div>
         <div class="fcats" id="fCats"></div>
         <div class="fgrid" id="fGrid"></div>
       </div>
       <div class="grid2 fsec">
-        <div class="card"><div class="sec-title"><span class="bar"></span>유료 사이트 vs 손품협회</div>
-          <div class="fvs"><div class="paid"><h4>보통의 유료 분석 사이트</h4><ul><li>월 구독료나 기능별 결제</li><li>회원가입·로그인 필수</li><li>무료 회원은 화면 일부만</li><li>지역·횟수 제한</li></ul></div>
-          <div class="ours"><h4>손품협회</h4><ul><li>이용료 0원, 결제 없음</li><li>회원가입 없이 바로</li><li>모든 분석 화면 전체 공개</li><li>전국 17개 시·도 전부</li></ul></div></div></div>
+        <div class="card finq"><div class="sec-title"><span class="bar"></span>관리자에게 1:1 문의</div>
+          <p>이용하다 궁금한 점, 오류, 보고 싶은 자료, 제휴 제안 무엇이든 남겨 주세요. <b>답변은 적어 주신 이메일로 보내 드려요.</b></p>
+          <ul><li>📮 이메일 주소만 적으면 돼요 (회원가입 없음)</li><li>🔒 이메일은 답변에만 쓰고 공개하지 않아요</li><li>⏱️ 보통 1~2일 안에 답장 드려요</li></ul>
+          <button class="btn" data-inq="1" style="width:100%;margin-top:6px">✉️ 1:1 문의하기</button></div>
         <div class="card"><div class="sec-title"><span class="bar"></span>이런 공공데이터로 만들어요</div>
           <div class="fsrc"><span>국토교통부<small>아파트 매매·전월세 실거래</small></span><span>한국부동산원 R-ONE<small>주간 지수·수급·전망</small></span><span>통계청 KOSIS<small>미분양·인구이동·사업체</small></span><span>청약홈<small>분양·입주 일정</small></span><span>한국은행<small>가계대출·통화량</small></span><span>국세청<small>근로소득</small></span><span>행정안전부<small>인구·외국인 주민</small></span><span>공공데이터포털<small>학교·상가</small></span><span>미국 연준 FRED<small>금리·글로벌 지표</small></span></div>
           <p style="color:var(--sub);font-size:13px;margin-top:10px">자료마다 출처와 갱신 주기는 <a data-flab="src" style="color:var(--accent);font-weight:700;cursor:pointer">통계 출처</a>에서 볼 수 있어요.</p></div>
@@ -581,6 +593,22 @@ textarea.memo{width:100%;background:var(--panel2);border:1px solid var(--line);c
       <button class="btn ghost sm" id="pClose">닫기</button>
     </div>
     <p class="hint">창을 열어 둔 시간만큼 시청 시간이 쌓여요. 재생이 안 되면 「유튜브에서 보기」로 보고 돌아와 「다 봤어요」를 눌러 주세요.</p>
+  </div>
+</div>
+<div class="modal-bg" id="inqBg">
+  <div class="modal inq">
+    <h3>✉️ 관리자에게 1:1 문의</h3>
+    <p>남겨 주신 내용은 관리자에게 바로 전달되고, <b>답변은 아래 이메일로 보내 드려요.</b></p>
+    <label>답변 받을 이메일 <i>필수</i></label>
+    <input id="inqEmail" type="email" maxlength="120" placeholder="example@email.com" autocomplete="email">
+    <label>문의 유형</label>
+    <select id="inqCat"><option>이용 문의</option><option>오류 신고</option><option>기능 제안</option><option>자료 요청</option><option>제휴·광고</option><option>기타</option></select>
+    <label>문의 내용 <i>필수</i></label>
+    <textarea id="inqBody" maxlength="3000" rows="6" placeholder="궁금한 점이나 불편한 점을 자유롭게 적어 주세요."></textarea>
+    <input id="inqWeb" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;width:1px;height:1px" aria-hidden="true">
+    <label class="agree"><input type="checkbox" id="inqAgree"> 답변을 위해 이메일 주소를 받는 데 동의해요 (답변 후 문의 처리에만 사용)</label>
+    <div class="inq-msg" id="inqMsg"></div>
+    <div style="display:flex;gap:8px"><button class="btn ghost2" id="inqCancel" style="flex:1">닫기</button><button class="btn" id="inqSend" style="flex:2">문의 보내기</button></div>
   </div>
 </div>
 <div class="modal-bg" id="nickBg">
@@ -786,6 +814,22 @@ document.addEventListener('click',e=>{ const f=e.target.closest('[data-feat]'); 
   const l=e.target.closest('[data-flab]'); if(l){ openFeat(l.dataset.flab); return; }
   const fb=e.target.closest('[data-fanchor]'); if(fb){ setTimeout(()=>{ const el=$('fCatalog'); if(el) el.scrollIntoView({behavior:'smooth'}); },80); } });
 
+/* ===== 1:1 문의 ===== */
+function openInq(){ $('inqMsg').textContent=''; $('inqMsg').className='inq-msg'; $('inqBg').classList.add('on'); setTimeout(()=>$('inqEmail').focus(),50); track('inq','open'); }
+document.addEventListener('click',e=>{ if(e.target.closest('[data-inq]')){ e.preventDefault(); openInq(); } });
+$('inqCancel').onclick=()=>$('inqBg').classList.remove('on');
+$('inqBg').addEventListener('click',e=>{ if(e.target.id==='inqBg') $('inqBg').classList.remove('on'); });
+$('inqSend').onclick=async()=>{ const M=$('inqMsg'), em=$('inqEmail').value.trim(), body=$('inqBody').value.trim();
+  const bad=t=>{ M.className='inq-msg bad'; M.textContent=t; };
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) return bad('답변 받을 이메일 주소를 정확히 적어 주세요.');
+  if(body.length<5) return bad('문의 내용을 5자 이상 적어 주세요.');
+  if(!$('inqAgree').checked) return bad('이메일 수집에 동의해 주셔야 답변을 보내 드릴 수 있어요.');
+  const b=$('inqSend'); b.disabled=true; b.textContent='보내는 중…';
+  try{ await api('inquiry',{method:'POST',body:{email:em,cat:$('inqCat').value,body,website:$('inqWeb').value,page:TITLES[cur]||cur}});
+    M.className='inq-msg ok'; M.textContent='문의가 접수됐어요. 답변은 '+em+' 로 보내 드릴게요.'; $('inqBody').value=''; track('inq','send');
+    setTimeout(()=>$('inqBg').classList.remove('on'),2500);
+  }catch(x){ bad(x.message||'보내지 못했어요. 잠시 후 다시 시도해 주세요.'); }
+  b.disabled=false; b.textContent='문의 보내기'; };
 function renderHome(){
   if($('heroN')) $('heroN').dataset.cnt=CX.length; renderFeats(); countUp();
   const c=course(); const done=c.filter(x=>stamped(x.id)).length;
