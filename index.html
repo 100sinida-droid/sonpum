@@ -152,7 +152,14 @@ table.tr{width:100%;border-collapse:collapse;font-size:13.5px}
 .lab-note{color:var(--dim);font-size:12px;margin-top:10px;line-height:1.6}
 .lab-cmp th{white-space:nowrap}.lab-cmp td{vertical-align:top}
 .lab-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}.lab-kpis>div{background:var(--panel2);border-radius:10px;padding:10px}.lab-kpis b{display:block;font-size:18px}.lab-kpis small{color:var(--sub);font-size:12px}
-@media(max-width:900px){.lab-2{grid-template-columns:1fr}.lab-kpis{grid-template-columns:1fr 1fr}.lab-bundle>span{min-width:0;width:100%}}
+.lab-kpis6{grid-template-columns:repeat(4,1fr)}.lab-kpis>div small+small{display:block;font-size:11px;color:var(--dim)}
+.lab-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.lab-spark{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.lab-spark>div{background:var(--panel2);border-radius:10px;padding:8px 10px;font-size:14px}
+.lab-heat td,.lab-heat th{padding:6px 8px;font-size:13px;white-space:nowrap}
+.lab-guide{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}.lg-step{background:var(--panel2);border-radius:12px;padding:12px}.lg-h{font-weight:900;font-size:16px;margin-bottom:8px;color:var(--accent)}
+.lg-i{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:6px;cursor:pointer}.lg-i:hover{border-color:var(--accent)}.lg-i b{display:block;font-size:15px}.lg-i small{color:var(--sub);font-size:13px}
+.lab-cmp th[colspan]{font-size:13px;color:var(--sub)}
+@media(max-width:900px){.lab-2,.lab-3{grid-template-columns:1fr}.lab-kpis{grid-template-columns:1fr 1fr}.lab-bundle>span{min-width:0;width:100%}}
 table.tr td,table.tr th{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left}
 table.tr th{color:var(--sub);font-weight:600;font-size:12px}
 .right{text-align:right!important}
@@ -1137,9 +1144,10 @@ function renderAbout(){
 if(!S.vid){ let v=''; try{ v=localStorage.getItem('sonpum_vid')||''; }catch(e){} S.vid=v||Math.random().toString(36).slice(2,10)+Date.now().toString(36); save(); }
 try{ localStorage.setItem('sonpum_vid',S.vid); }catch(e){}
 let ONLINE=null;
+const ADMIN_T=(()=>{ try{ return localStorage.getItem('sonpum_admin')||''; }catch(e){ return ''; } })();
 async function api(path,opt={}){
   if(location.protocol==='file:') throw new Error('offline');
-  const r=await fetch('/api/'+path,{method:opt.method||'GET',headers:{'content-type':'application/json'},body:opt.body?JSON.stringify({vid:S.vid,nick:S.nick,...opt.body}):undefined});
+  const r=await fetch('/api/'+path,{method:opt.method||'GET',headers:{'content-type':'application/json',...(ADMIN_T?{'x-admin':ADMIN_T}:{})},body:opt.body?JSON.stringify({vid:S.vid,nick:S.nick,...opt.body}):undefined});
   const j=await r.json().catch(()=>({error:'서버 응답 오류'}));
   if(!r.ok) throw Object.assign(new Error(j.error||'오류'),{status:r.status});
   return j;
@@ -1212,14 +1220,14 @@ function bindPostRows(box){ box.querySelectorAll('[data-post]').forEach(el=>el.o
 
 /* ===== 라운지 ===== */
 let LG={view:'list',cat:'',page:0};
-const LCATS=['자유','임장후기','질문','시세토론','청약·분양'];
+const LCATS=['공지','자유','임장후기','질문','시세토론','청약·분양','투자분석','이용후기','요청·제안'];
 async function renderLounge(){
   const box=$('lounge');
   if(location.protocol==='file:'){ box.innerHTML=`<div class="card">${OFF_MSG}</div>`; return; }
   if(LG.view==='write'){
     box.innerHTML=`<div class="card form" style="max-width:760px"><div class="sec-title"><span class="bar"></span>글쓰기</div>
       ${LG.cx!=null&&CX[LG.cx]?`<div style="margin-bottom:8px"><span class="tag2 red">🏢 ${esc(CX[LG.cx].name)}</span> <small style="color:var(--sub)">이 단지 페이지에도 글이 함께 보여요</small> <a href="#" id="wCxOff" style="color:var(--dim);font-size:12px">연결 해제</a></div>`:''}
-      <select id="wCat">${LCATS.map(c=>`<option ${c===(LG.cat||(LG.cx!=null?'임장후기':'자유'))?'selected':''}>${c}</option>`).join('')}</select>
+      <select id="wCat">${LCATS.filter(c=>c!=='공지'||ADMIN_T).map(c=>`<option ${c===(LG.cat||(LG.cx!=null?'임장후기':'자유'))?'selected':''}>${c}</option>`).join('')}</select>
       <input id="wTitle" maxlength="60" placeholder="제목 (예: 송도 더샵퍼스트파크 랜선 임장 후기)">
       <textarea id="wBody" maxlength="3000" placeholder="임장 후기, 궁금한 점, 시세 이야기를 자유롭게 남겨 주세요. 욕설·광고·개인정보는 삭제될 수 있어요."></textarea>
       <div style="display:flex;justify-content:space-between;align-items:center"><small style="color:var(--sub)">글쓴이: ${esc(S.nick||'익명')}</small><span><button class="btn ghost" id="wCancel">취소</button> <button class="btn" id="wOk">올리기</button></span></div></div>`;
