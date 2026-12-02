@@ -19,7 +19,7 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS idx_comments_post ON comments (post_id, id)`,
 ];
 
-const CATS = ['자유', '임장후기', '질문', '시세토론', '청약·분양'];
+const CATS = ['공지', '자유', '임장후기', '질문', '시세토론', '청약·분양', '투자분석', '이용후기', '요청·제안'];
 const ROOMS = ['전체', '서울', '경기', '인천', '부산·울산·경남', '대구·경북', '대전·세종·충청', '광주·전라', '강원·제주'];
 
 // 오늘의 선택: 날짜마다 하나씩 돌아가며 나옵니다
@@ -345,7 +345,7 @@ export async function onRequest(ctx) {
     return json({ posts: (await q.all()).results, cats: CATS });
   }
   if (path === 'posts' && method === 'POST') {
-    const nick = clean(body.nick, 12) || '익명', cat = CATS.includes(body.cat) ? body.cat : '자유';
+    const nick = clean(body.nick, 12) || '익명', cat = CATS.includes(body.cat) && (body.cat !== '공지' || admin) ? body.cat : '자유';
     const title = filter(clean(body.title, 60)), text = filter(clean(body.body, 3000));
     if (title.length < 2 || text.length < 2) return err('제목과 내용을 2자 이상 써 주세요');
     if (await tooFast(db, 'posts', ip, 60e3)) return err('글은 1분에 한 번만 쓸 수 있어요', 429);
