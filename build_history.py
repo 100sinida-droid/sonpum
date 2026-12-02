@@ -49,12 +49,33 @@ def refresh(sess):
 
 
 def fetch_csv(sess, code, name, frm, to, kind):
-    """국토부 CSV 한 덩어리. 지난 달 자료는 .rawcache 에 저장해 두고 다시 쓰지 않습니다."""
+    """국토부 CSV 한 덩어리. 서버가 가끔 자료를 덜 보내므로 두 번 받아 건수가 같을 때만 믿습니다.
+    지난 달 자료는 .rawcache 에 저장해 두고 다시 받지 않습니다."""
     old = dt.date.fromisoformat(to) < dt.date.today() - dt.timedelta(days=120)
-    cf = os.path.join(CACHE, f"{kind}_{code}_{frm}_{to}.csv.gz")
+    cf = os.path.join(CACHE, f"v2_{kind}_{code}_{frm}_{to}.csv.gz")
     if old and os.path.exists(cf):
         with gzip.open(cf, "rt", encoding="utf-8") as f:
             return f.read()
+    cnt = lambda t: t.count('\n"')
+    best = _download(sess, code, name, frm, to, kind)
+    seen = [cnt(best)]
+    for _ in range(4):
+        t = _download(sess, code, name, frm, to, kind)
+        seen.append(cnt(t))
+        if cnt(t) > cnt(best):
+            best = t
+        if seen.count(cnt(best)) >= 2:
+            break
+    else:
+        print(f"  {name} {frm}~{to} 건수가 매번 달라요 {seen} → 가장 많은 {cnt(best)}건 사용", flush=True)
+    if old:
+        os.makedirs(CACHE, exist_ok=True)
+        with gzip.open(cf, "wt", encoding="utf-8") as f:
+            f.write(best)
+    return best
+
+
+def _download(sess, code, name, frm, to, kind):
     data = [
         ("srhThingNo", "A"), ("srhDelngSecd", kind), ("srhAddrGbn", "1"), ("srhLfstsSecd", "1"),
         ("sidoNm", name), ("sggNm", "전체"), ("emdNm", "전체"), ("loadNm", ""), ("areaNm", "전체"),
@@ -83,10 +104,6 @@ def fetch_csv(sess, code, name, frm, to, kind):
                 raise RuntimeError(f"CSV 형식을 읽지 못함 ({len(r.content)}바이트: {snip[:120]})")
             if not text.rstrip().endswith('"'):
                 raise RuntimeError("응답이 중간에 끊김")
-            if old:
-                os.makedirs(CACHE, exist_ok=True)
-                with gzip.open(cf, "wt", encoding="utf-8") as f:
-                    f.write(text)
             return text
         except Exception as e:  # noqa: BLE001
             print(f"  {name} {frm}~{to} 재시도 {attempt + 1}/{len(waits)}: {e}", flush=True)
@@ -139,7 +156,7 @@ def get_rows(sess, code, name, frm, to, kind, need):
         mid = sorted(full)[len(full) // 2]
         for k, ((a, b), g) in enumerate(zip(spans, got)):
             if (b - a).days >= 27 and len(g) < mid * 0.35 and b < dt.date.today() - dt.timedelta(days=45):
-                cf = os.path.join(CACHE, f"{kind}_{code}_{a.isoformat()}_{b.isoformat()}.csv.gz")
+                cf = os.path.join(CACHE, f"v2_{kind}_{code}_{a.isoformat()}_{b.isoformat()}.csv.gz")
                 if os.path.exists(cf):
                     os.remove(cf)
                 again = rows_of(fetch_csv(sess, code, name, a.isoformat(), b.isoformat(), kind), need)
