@@ -985,7 +985,7 @@ async policy(){
     card('공식 자료',`<div class="chips">${P.links.map(([t,u])=>`<a class="chip" href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join('')}</div>`,'기준일 '+esc(P.updated));
   document.querySelectorAll('[data-pr]').forEach(t=>t.onclick=()=>{ const k=t.dataset.pr; LAB.reg=RJ.R[k]?k:(RJ.R[k.split(' ').slice(0,2).join(' ')]?k.split(' ').slice(0,2).join(' '):k.split(' ')[0]); LAB.tab='region'; LAB.rsub='sum'; renderLab(); window.scrollTo(0,0); });
   const colr=v=>v>=3?'#e8364a':v>=2?'#ff8a95':'#ffd0d6';
-  await drawPolys(vmap,colr,()=>'규제',`<span><i style="background:#e8364a"></i>투기과열·조정대상·토지거래허가 3중 규제</span>`,k=>{ LAB.reg=RJ.R[k]?k:LAB.reg; LAB.tab='region'; renderLab(); });
+  await drawPolys(vmap,colr,()=>'',`<span><i style="background:#e8364a"></i>투기과열·조정대상·토지거래허가 3중 규제</span>`,k=>{ LAB.reg=RJ.R[k]?k:LAB.reg; LAB.tab='region'; renderLab(); });
 },
 async plan(){
   let D=null; try{ D=await getJSON('/content/plans.json'); }catch(e){}
@@ -1018,9 +1018,9 @@ async report(){
   const flows=regionKeys().map(k=>({k,p:phaseOf(k)})).filter(x=>x.p); const cnt=['상승','둔화','하락','회복'].map(p=>[p,flows.filter(x=>x.p===p).length]);
   const P=[];
   if(ws){ P.push(`<p>📅 <b>${esc(lw)}</b> 기준 한국부동산원 주간 아파트 매매가격은 ${top}에서 <b>${f(wk(top))}</b>로 ${word(wk(top))}. ${wk('지방')!=null?`지방은 <b>${f(wk('지방'))}</b>로 ${word(wk('지방'))}.`:''} ${streak(top)>=2?`${top}은 <b>${streak(top)}주 연속</b> 올랐어요.`:''}</p>`);
-    if(sidos.length) P.push(`<p>시·도 중에서는 <b>${sidos.slice(0,3).map(x=>`${x.k}(${f(x.v)})`).join(', ')}</b>가 많이 올랐고, ${sidos.slice(-2).reverse().map(x=>`${x.k}(${f(x.v)})`).join(', ')}가 가장 약했어요.</p>`);
-    if(gus.length) P.push(`<p>시·군·구에서는 <b>${gus.slice(0,5).map(x=>`${x.k}(${f(x.v)})`).join(', ')}</b>가 이번 주 상승 상위였어요. 반대로 ${gus.slice(-3).reverse().map(x=>`${x.k}(${f(x.v)})`).join(', ')}는 내림 폭이 컸어요.</p>`); }
-  P.push(`<p>📈 실거래로 만든 손품 지수는 최근 3개월 동안 <b>${mo.slice(0,5).map(x=>`${x.k}(${pct(x.v)})`).join(', ')}</b> 순으로 많이 올랐어요. ${top} 전체는 1년 동안 ${pct(idxChg(top,12)||0)} 움직였어요.</p>`);
+    if(sidos.length) P.push(`<p>시·도별로는 <b>${sidos.slice(0,5).map(x=>`${x.k} ${f(x.v)}`).join(', ')}</b> 순이에요.${sidos.length>=6?` 가장 약한 곳은 ${sidos.slice(-2).reverse().map(x=>`${x.k} ${f(x.v)}`).join(', ')} 순이에요.`:''}</p>`);
+    if(gus.length) P.push(`<p>이번 주 시·군·구 상승 상위는 <b>${gus.slice(0,5).map(x=>`${x.k} ${f(x.v)}`).join(', ')}</b> 순이에요. 가장 약한 곳은 ${gus.slice(-3).reverse().map(x=>`${x.k} ${f(x.v)}`).join(', ')} 순이에요.</p>`); }
+  P.push(`<p>📈 실거래로 만든 손품 지수로 보면 최근 3개월 동안 <b>${mo.slice(0,5).map(x=>`${x.k} ${pct(x.v)}`).join(', ')}</b> 순으로 많이 올랐어요. ${top} 전체의 1년 변동은 ${pct(idxChg(top,12)||0)}예요.</p>`);
   if(vol!=null) P.push(`<p>🔁 ${top} 아파트 거래량은 최근 3개월이 1년 전 같은 기간보다 <b>${pct(vol)}</b> ${vol>=0?'많아요':'적어요'}. ${Math.abs(vol)>=20?(vol>=0?'거래가 눈에 띄게 살아나고 있어요.':'거래가 많이 줄어 관망세가 짙어요.'):''}</p>`);
   P.push(`<p>🧭 지역 흐름 4분면으로 보면 상승 ${cnt[0][1]}곳, 둔화 ${cnt[1][1]}곳, 하락 ${cnt[2][1]}곳, 회복 ${cnt[3][1]}곳이에요.</p>`);
   if(ul!=null) P.push(`<p>🏚️ ${top} 미분양은 ${ymL(uk[uk.length-1])} 기준 <b>${ul.toLocaleString()}호</b>로 전달보다 ${ul1?(ul>=ul1?`${(ul-ul1).toLocaleString()}호 늘었어요`:`${(ul1-ul).toLocaleString()}호 줄었어요`):'-'}.</p>`);
