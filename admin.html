@@ -7,7 +7,7 @@
 <title>손품협회 관리자 · 통계</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
-:root{--bg:#0d0d11;--panel:#15151b;--panel2:#1c1c24;--line:#2a2a35;--text:#f2f2f5;--sub:#9a9aab;--dim:#6b6b7b;--accent:#ff4d5e;--violet:#8b7cf0;--good:#3ddc97;--bad:#ff5c6c;--mid:#ffc94d}
+:root{--bg:#f5f6f8;--panel:#ffffff;--panel2:#f1f3f6;--line:#e3e6eb;--text:#1b1d22;--sub:#5d6470;--dim:#8a909b;--accent:#e8364a;--violet:#6a5ae0;--good:#14a46c;--bad:#e8364a;--mid:#d98a00}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font-family:Pretendard,-apple-system,"Malgun Gothic",sans-serif;font-size:14.5px;line-height:1.5}
 button{font-family:inherit;cursor:pointer;border:none}
@@ -19,7 +19,7 @@ button{font-family:inherit;cursor:pointer;border:none}
 .chip{padding:8px 14px;border-radius:99px;background:var(--panel2);color:var(--sub);border:1px solid var(--line);font-weight:700;font-size:13px}
 .chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .btn{padding:10px 16px;border-radius:10px;background:var(--accent);color:#fff;font-weight:700}
-.btn.ghost{background:#ffffff10;color:var(--text);border:1px solid #ffffff22}
+.btn.ghost{background:#fff;color:var(--text);border:1px solid var(--line)}
 .btn.sm{padding:5px 10px;font-size:12px;border-radius:8px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
@@ -35,10 +35,10 @@ h3::before{content:"";width:4px;height:14px;background:var(--accent);border-radi
 .fig svg{position:absolute;inset:0;width:100%;height:100%}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--sub);margin-bottom:6px}
 .legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
-.tip{position:absolute;pointer-events:none;background:#000d;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;display:none;white-space:nowrap}
+.tip{position:absolute;pointer-events:none;background:#1b1d22;color:#fff;border:1px solid #1b1d22;border-radius:8px;padding:6px 9px;font-size:12px;display:none;white-space:nowrap}
 .rk{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}
 .rk:last-child{border:none}
-.rk .bar{height:4px;background:#26262f;border-radius:4px;margin-top:4px;overflow:hidden}
+.rk .bar{height:4px;background:#eef0f4;border-radius:4px;margin-top:4px;overflow:hidden}
 .rk .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--accent))}
 .rk .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rk b{font-variant-numeric:tabular-nums}
@@ -65,7 +65,7 @@ td:first-child,th:first-child{text-align:left}
 .sess>div{padding:9px 0;border-bottom:1px solid var(--line)}
 .sess .meta{color:var(--sub);font-size:12px}
 .sess .p{margin-top:4px;font-size:12px;color:var(--dim);line-height:1.7}
-.sess .p span{display:inline-block;background:#ffffff0d;border-radius:6px;padding:0 6px;margin:1px 2px;color:var(--text)}
+.sess .p span{display:inline-block;background:#f1f3f6;border-radius:6px;padding:0 6px;margin:1px 2px;color:var(--text)}
 .live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--good);font-weight:700}
 .live i{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 0 4px #3ddc9733}
 @media(max-width:900px){.kpis{grid-template-columns:1fr 1fr}.g2,.g3{grid-template-columns:1fr}}
@@ -144,8 +144,8 @@ function lineChart(id,rows,series){
   const el=$(id); const draw=()=>{ const W=el.clientWidth,H=el.clientHeight,P=34; if(!rows.length){ el.innerHTML='<div class="empty">기록 없음</div>'; return; }
     const mx=Math.max(1,...rows.flatMap(r=>series.map(s=>+r[s.k]||0)))*1.1; const X=i=>P+(W-P-10)*(rows.length===1?0.5:i/(rows.length-1)), Y=v=>H-22-(H-34)*v/mx;
     let svg=`<svg viewBox="0 0 ${W} ${H}">`;
-    for(let g=0;g<=4;g++){ const v=mx*g/4; svg+=`<line x1="${P}" x2="${W-10}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2a2a35"/><text x="${P-6}" y="${Y(v)+4}" fill="#6b6b7b" font-size="10" text-anchor="end">${v>=1000?Math.round(v/100)/10+'k':Math.round(v)}</text>`; }
-    const step=Math.ceil(rows.length/(W<520?5:10)); rows.forEach((r,i)=>{ if(i%step===0||i===rows.length-1) svg+=`<text x="${X(i)}" y="${H-6}" fill="#6b6b7b" font-size="10" text-anchor="middle">${r.day.slice(5).replace('-','/')}</text>`; });
+    for(let g=0;g<=4;g++){ const v=mx*g/4; svg+=`<line x1="${P}" x2="${W-10}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e6e8ee"/><text x="${P-6}" y="${Y(v)+4}" fill="#6b7280" font-size="10" text-anchor="end">${v>=1000?Math.round(v/100)/10+'k':Math.round(v)}</text>`; }
+    const step=Math.ceil(rows.length/(W<520?5:10)); rows.forEach((r,i)=>{ if(i%step===0||i===rows.length-1) svg+=`<text x="${X(i)}" y="${H-6}" fill="#6b7280" font-size="10" text-anchor="middle">${r.day.slice(5).replace('-','/')}</text>`; });
     series.forEach(s=>{ svg+=`<polyline fill="none" stroke="${s.c}" stroke-width="2.2" stroke-linejoin="round" points="${rows.map((r,i)=>X(i)+','+Y(+r[s.k]||0)).join(' ')}"/>`; rows.forEach((r,i)=>svg+=`<circle cx="${X(i)}" cy="${Y(+r[s.k]||0)}" r="${rows.length>40?0:3}" fill="${s.c}"/>`); });
     svg+=`<rect x="0" y="0" width="${W}" height="${H}" fill="transparent" id="${id}_hit"/></svg>`; el.innerHTML=svg;
     const tip=$('tip'); el.querySelector('#'+id+'_hit').onmousemove=e=>{ const b=el.getBoundingClientRect(); const i=Math.max(0,Math.min(rows.length-1,Math.round((e.clientX-b.left-P)/((W-P-10)/(Math.max(1,rows.length-1)))))); const r=rows[i];
@@ -157,9 +157,9 @@ function dataTable(rows,series){ return `<details><summary>표로 보기</summar
 
 function draw(){
   const d=DATA; const sum=k=>d.daily.reduce((a,r)=>a+(+r[k]||0),0); const V=d.visitors||{}, SS=d.sessions||{n:0,views:0,bounce:0,dur:0};
-  const DX=(d.dailyX||[]).map(x=>({...x,avg:x.s?Math.round(x.dur/x.s):0})); const S3=[{k:'s',n:'방문 횟수',c:'#ff4d5e'},{k:'fresh',n:'처음 온 사람',c:'#3ddc97'}];
+  const DX=(d.dailyX||[]).map(x=>({...x,avg:x.s?Math.round(x.dur/x.s):0})); const S3=[{k:'s',n:'방문 횟수',c:'#e8364a'},{k:'fresh',n:'처음 온 사람',c:'#14a46c'}];
   const HM=Math.max(1,...(d.heat||[]).map(x=>x.n)); const hv=(w,h)=>((d.heat||[]).find(x=>+x.w===w&&+x.h===h)||{n:0}).n;
-  const S1=[{k:'v',n:'방문자',c:'#ff4d5e'},{k:'pv',n:'페이지뷰',c:'#8b7cf0'}], S2=[{k:'cx',n:'단지 조회',c:'#3ddc97'},{k:'play',n:'영상 재생',c:'#ffc94d'},{k:'game',n:'놀이 이용',c:'#ff8a65'}];
+  const S1=[{k:'v',n:'방문자',c:'#e8364a'},{k:'pv',n:'페이지뷰',c:'#6a5ae0'}], S2=[{k:'cx',n:'단지 조회',c:'#14a46c'},{k:'play',n:'영상 재생',c:'#d98a00'},{k:'game',n:'놀이 이용',c:'#ff8a65'}];
   const maxH=Math.max(1,...d.hours.map(h=>h.n)); const H=Array.from({length:24},(_,h)=>(d.hours.find(x=>+x.h===h)||{n:0}).n);
   $('app').innerHTML=`${DEMO?'<div class="demo">예시 데이터로 그린 미리 보기 화면이에요. 실제 기록이 아닙니다.</div>':''}
   <div class="top"><h1>손품협회 통계<small>${esc(d.from||'')} ~ 오늘${d.excluded?` · 내 기기 ${N(d.excluded.vid||0)}대·인터넷 주소 ${N(d.excluded.ip||0)}곳 제외 중 <a href="#" id="exReset" style="color:var(--dim)">초기화</a>`:''}</small></h1>
