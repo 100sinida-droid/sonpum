@@ -1191,7 +1191,7 @@ window.renderToday=async function(){
   if(RJ&&CS){
     const L=CX.map(c=>({c,s:sum(c)})).filter(x=>x.s&&x.s.last&&x.s.peak&&x.c.cnt>=8);
     const maxYm=L.reduce((m,x)=>x.s.lastYm>m?x.s.lastYm:m,'');
-    const recs=L.filter(x=>x.s.lastYm===maxYm&&x.s.drop!=null&&x.s.drop>=-0.5);
+    const yms=[...new Set(L.map(x=>x.s.lastYm))].sort().reverse().slice(0,2); const recs=L.filter(x=>yms.includes(x.s.lastYm)&&x.s.drop!=null&&x.s.drop>=-1);
     const pick=shuffle(recs).slice(0,6).sort((a,b)=>b.s.last-a.s.last);
     if(pick.length){
       addCard('🏆',`최근 신고가 단지 <small>${ymL(maxYm)} 거래</small>`,pick.map(({c,s})=>row(`<b>${esc(c.name)}</b><small>${c.sido} ${esc(guOf(c))} · ${c.band}㎡</small>`,fmtS(s.last),'up',c.id)).join(''),
