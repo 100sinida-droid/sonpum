@@ -1,6 +1,6 @@
 """손품협회 장기 분석 데이터(hist/) 만들기
 
-국토교통부 실거래가 공개시스템에서 서울·경기·인천 아파트
+국토교통부 실거래가 공개시스템에서 전국 16개 시·도 아파트
   - 매매: 2015년부터 지금까지
   - 전월세: 최근 3년 남짓
 CSV를 해마다 나눠 받아 분석 화면용 파일을 만듭니다.
@@ -13,6 +13,7 @@ CSV를 해마다 나눠 받아 분석 화면용 파일을 만듭니다.
 실행: pip install requests
       python build_history.py            # 전체 다시 만들기
 """
+import glob
 import gzip
 import datetime as dt
 import json
@@ -23,12 +24,13 @@ import sys
 import time
 from collections import defaultdict
 
+from array import array
+
 import requests
 
+from regions import CAPITAL, ORDER, SIDO, group_of, region_of, split_sgg
+
 BASE = "https://rt.molit.go.kr"
-SIDO = [("11000", "서울특별시", "서울"), ("41000", "경기도", "경기"), ("28000", "인천광역시", "인천")]
-FULL2SHORT = {f: s for _, f, s in SIDO}
-SHORT2FULL = {s: f for _, f, s in SIDO}
 START_YEAR = 2015
 RENT_YEARS = 3
 OUT = "hist"
@@ -57,8 +59,11 @@ def fetch_csv(sess, code, name, frm, to, kind):
     """국토부 CSV 한 덩어리. 서버가 가끔 자료를 덜 보내므로 두 번 받아 건수가 같을 때만 믿습니다.
     지난 달 자료는 .rawcache 에 저장해 두고 다시 받지 않습니다."""
     old = dt.date.fromisoformat(to) < dt.date.today() - dt.timedelta(days=120)
-    cf = os.path.join(CACHE, f"v3_{kind}_{code}_{frm}_{to}.csv.gz")
-    if old and os.path.exists(cf):
+    if old:
+        cf = os.path.join(CACHE, f"v3_{kind}_{code}_{frm}_{to}.csv.gz")
+    else:  # 최근 자료는 같은 날 다시 실행할 때만 재사용합니다
+        cf = os.path.join(CACHE, f"v3d_{dt.date.today().isoformat()}_{kind}_{code}_{frm}_{to}.csv.gz")
+    if os.path.exists(cf):
         with gzip.open(cf, "rt", encoding="utf-8") as f:
             return f.read()
     cnt = lambda t: t.count('\n"')
@@ -78,11 +83,10 @@ def fetch_csv(sess, code, name, frm, to, kind):
         print(f"  {name} {frm}~{to} 건수가 매번 달라요 {seen} → 가장 많은 {cnt(best)}건 사용", flush=True)
     elif len(set(seen)) > 1:
         print(f"  {name} {frm}~{to} 건수 확인 {seen} → {cnt(best)}건 사용", flush=True)
-    if old:
-        os.makedirs(CACHE, exist_ok=True)
-        with gzip.open(cf, "wt", encoding="utf-8") as f:
-            f.write(best)
-        NEW_FILES[0] += 1
+    os.makedirs(CACHE, exist_ok=True)
+    with gzip.open(cf, "wt", encoding="utf-8") as f:
+        f.write(best)
+    NEW_FILES[0] += 1
     return best
 
 
@@ -170,15 +174,6 @@ def num(s):
         return None
 
 
-def region_of(sgg):
-    w = sgg.split()
-    short = FULL2SHORT.get(w[0])
-    if not short:
-        return None
-    gu = [x for x in w[1:] if re.search(r"[시군구]$", x) and not re.search(r"\d가$", x)]
-    return short + " " + " ".join(gu) if gu else None
-
-
 def age_bucket(age):
     return 0 if age <= 5 else 1 if age <= 15 else 2 if age <= 25 else 3
 
@@ -193,6 +188,21 @@ def med(v):
 
 # ── 본 작업 ─────────────────────────────────────────────
 def main():
+    # 이번 주에 이미 다 만들었으면 건너뜁니다 (매일 예약 실행은 못 받은 자료를 이어 받는 용도)
+    rj = f"{OUT}/regions.json"
+    if not os.path.exists(f"{OUT}/pending.txt") and os.path.exists(rj) and "--force" not in sys.argv:
+        try:
+            meta = json.load(open(rj, encoding="utf-8"))
+            fresh = (dt.date.today() - dt.date.fromisoformat(meta["updated"])).days < 6
+            if fresh and "전국" in meta.get("R", {}):
+                print("이번 주 자료가 이미 있어 건너뜁니다.", flush=True)
+                open("skip.flag", "w").write("1")
+                return
+        except Exception:  # noqa: BLE001
+            pass
+    for f in glob.glob(os.path.join(CACHE, "v3d_*")):
+        if dt.date.today().isoformat() not in f:
+            os.remove(f)
     src = open("data.js", encoding="utf-8").read()
     m_cx = re.search(r"complexes: `(.*?)`", src, re.S)
     lines = m_cx.group(1).strip().split("\n")
@@ -201,7 +211,7 @@ def main():
     cx_region = []
     for i, line in enumerate(lines):
         c = line.split("|")
-        cx_key[(SHORT2FULL[c[1]] + " " + c[2], c[0])] = i
+        cx_key[(c[1], c[2], c[0])] = i
         cx_band.append(float(c[6]) if c[6] else 84)
         gu = [x for x in c[2].split() if re.search(r"[시군구]$", x) and not re.search(r"\d가$", x)]
         cx_region.append(c[1] + " " + " ".join(gu))
@@ -213,17 +223,18 @@ def main():
 
     # 모으는 곳
     reg_n = defaultdict(lambda: defaultdict(int))                     # region -> ym -> 건수
-    reg_p = defaultdict(lambda: defaultdict(list))                    # region -> ym -> ㎡당 가격
-    reg_cx = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))  # region -> 단지 -> ym -> ㎡당 가격
-    reg_age = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))   # region -> b -> q -> ㎡당
-    reg_size = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+    fa = lambda: array("f")  # noqa: E731  메모리를 아끼려고 4바이트 실수 배열을 씁니다
+    reg_p = defaultdict(lambda: defaultdict(fa))                      # region -> ym -> ㎡당 가격
+    reg_cx = defaultdict(lambda: defaultdict(lambda: defaultdict(fa)))  # region -> 단지 -> ym -> ㎡당 가격
+    reg_age = defaultdict(lambda: defaultdict(lambda: defaultdict(fa)))   # region -> b -> q -> ㎡당
+    reg_size = defaultdict(lambda: defaultdict(lambda: defaultdict(fa)))
     reg_agen = defaultdict(lambda: defaultdict(lambda: defaultdict(int)))
     reg_sizen = defaultdict(lambda: defaultdict(lambda: defaultdict(int)))
     cx_sale = defaultdict(lambda: defaultdict(list))                  # id -> ym -> 대표면적 가격
     cx_ppa = defaultdict(list)                                        # id -> (ym, ㎡당) 최근
     cx_jeon = defaultdict(lambda: defaultdict(list))                  # id -> ym -> 대표면적 전세 보증금
     reg_jr = defaultdict(lambda: defaultdict(list))                   # region -> q -> 단지 전세가율
-    reg_jcx = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))  # region -> 단지 -> ym -> ㎡당 전세
+    reg_jcx = defaultdict(lambda: defaultdict(lambda: defaultdict(fa)))  # region -> 단지 -> ym -> ㎡당 전세
     cx_area = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))  # id -> 면적 -> ym -> 가격
 
     def add_region(keys, fn):
@@ -234,7 +245,7 @@ def main():
     for y in range(START_YEAR, today.year + 1):
         frm = f"{y}-01-01"
         to = min(dt.date(y, 12, 31), today).isoformat()
-        for code, name, short in SIDO:
+        for code, name, dl_name in SIDO:
             rows = get_rows(sess, code, name, frm, to, "1", SALE)
             ok = 0
             for r in rows:
@@ -247,41 +258,44 @@ def main():
                 reg = region_of(r["시군구"])
                 if not reg:
                     continue
+                short, loc = split_sgg(r["시군구"])
+                levels = (reg, short, group_of(short), "전국")
                 ok += 1
                 ppa = p / a
                 q = ym[:4] + "Q" + str((int(ym[4:]) - 1) // 3 + 1)
                 built = num(r["건축년도"]) or int(ym[:4])
                 ab, sb = age_bucket(int(ym[:4]) - built), size_bucket(a)
-                for k in (reg, short, "수도권"):
+                for k in levels:
                     reg_n[k][ym] += 1
                     reg_p[k][ym].append(ppa)
                     reg_age[k][ab][q].append(ppa)
                     reg_agen[k][ab][q] += 1
                     reg_size[k][sb][q].append(ppa)
                     reg_sizen[k][sb][q] += 1
-                ck = (r["시군구"], r["단지명"].replace("|", " ").replace("`", "'"))
-                for k in (reg, short, "수도권"):
+                nm = r["단지명"].replace("|", " ").replace("`", "'")
+                ck = (r["시군구"], nm)
+                for k in levels:
                     reg_cx[k][ck][ym].append(ppa)
-                i = cx_key.get(ck)
+                i = cx_key.get((short, loc, nm))
                 if i is not None:
                     if abs(a - cx_band[i]) <= 1.5:
                         cx_sale[i][ym].append(p)
                     cx_area[i][int(round(a))][ym].append(p)
                     cx_ppa[i].append((ym, ppa))
-            print(f"매매 {short} {y}: {ok:,}건", flush=True)
-            if y < today.year and ok < 1000:
-                sys.exit(f"{short} {y}년 거래가 너무 적어 멈춥니다")
+            print(f"매매 {dl_name} {y}: {ok:,}건", flush=True)
+            if y < today.year and ok < (1000 if dl_name in CAPITAL else 100):
+                sys.exit(f"{dl_name} {y}년 거래가 너무 적어 멈춥니다")
             time.sleep(3)
 
     RENT = ["시군구", "단지명", "전월세구분", "전용면적", "계약년월", "보증금", "월세"]
     for y in range(today.year - RENT_YEARS, today.year + 1):
         frm = f"{y}-01-01"
         to = min(dt.date(y, 12, 31), today).isoformat()
-        for code, name, short in SIDO:
+        for code, name, dl_name in SIDO:
             try:
                 rows = get_rows(sess, code, name, frm, to, "2", RENT)
             except RuntimeError as e:
-                print(f"전월세 {short} {y}: 건너뜀 ({e})", flush=True)
+                print(f"전월세 {dl_name} {y}: 건너뜀 ({e})", flush=True)
                 continue
             ok = 0
             for r in rows:
@@ -291,16 +305,19 @@ def main():
                 ym = r["계약년월"]
                 if not a or not d or len(ym) != 6:
                     continue
-                ck = (r["시군구"], r["단지명"].replace("|", " ").replace("`", "'"))
+                nm = r["단지명"].replace("|", " ").replace("`", "'")
+                ck = (r["시군구"], nm)
                 reg = region_of(r["시군구"])
-                if reg:
-                    for k in (reg, short, "수도권"):
-                        reg_jcx[k][ck][ym].append(d / a)
-                i = cx_key.get(ck)
+                if not reg:
+                    continue
+                short, loc = split_sgg(r["시군구"])
+                for k in (reg, short, group_of(short), "전국"):
+                    reg_jcx[k][ck][ym].append(d / a)
+                i = cx_key.get((short, loc, nm))
                 if i is not None and abs(a - cx_band[i]) <= 1.5:
                     cx_jeon[i][ym].append(d)
                     ok += 1
-            print(f"전세 {short} {y}: 5천 단지 대표면적 {ok:,}건", flush=True)
+            print(f"전세 {dl_name} {y}: 사이트 단지 대표면적 {ok:,}건", flush=True)
             time.sleep(3)
 
     # ── 공통 월 목록 ──
@@ -351,7 +368,8 @@ def main():
                 if sq:
                     r_ = med(v) / med(sq)
                     if 0.2 < r_ < 1.2:
-                        for k in (cx_region[i], cx_region[i].split()[0], "수도권"):
+                        sh = cx_region[i].split()[0]
+                        for k in (cx_region[i], sh, group_of(sh), "전국"):
                             reg_jr[k][q].append(r_)
 
     for reg, d in by_region.items():
@@ -405,7 +423,7 @@ def main():
 
     # ── 선도지수: 지역마다 최근 1년 ㎡당 가격이 가장 높은 단지 50곳만으로 만든 지수 ──
     cut12 = months[-12]
-    for k in ("수도권", "서울", "경기", "인천"):
+    for k in ["전국", "수도권", "지방"] + ORDER:
         if k not in reg_cx or k not in R:
             continue
         cand = []
@@ -422,6 +440,8 @@ def main():
         json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
     with open(f"{OUT}/cxsum.json", "w", encoding="utf-8") as f:
         json.dump({"updated": today.isoformat(), "c": summary}, f, ensure_ascii=False, separators=(",", ":"))
+    if os.path.exists(f"{OUT}/pending.txt"):
+        os.remove(f"{OUT}/pending.txt")
     print("완료", flush=True)
 
 
@@ -432,4 +452,7 @@ if __name__ == "__main__":
         print(f"{e} — 이번 실행에서 새로 받아 둔 해 {NEW_FILES[0]}개는 저장했고, 다음 실행에서 이어 받아요.", flush=True)
         with open("incomplete.flag", "w") as f:
             f.write(str(NEW_FILES[0]))
+        os.makedirs(OUT, exist_ok=True)
+        with open(f"{OUT}/pending.txt", "w", encoding="utf-8") as f:
+            f.write(f"{dt.date.today().isoformat()} 전국 원자료를 나눠 받는 중\n")
         sys.exit(0)

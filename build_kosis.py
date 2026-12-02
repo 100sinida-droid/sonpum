@@ -18,7 +18,11 @@ import requests
 
 KEY = os.environ.get("KOSIS_KEY", "").strip()
 BASE = "https://kosis.kr/openapi"
-SIDO = {"서울특별시": "서울", "경기도": "경기", "인천광역시": "인천", "서울": "서울", "경기": "경기", "인천": "인천"}
+from regions import FULL_ALIASES, GWANGJU_GU, ORDER
+
+SIDO = dict(FULL_ALIASES)
+SIDO.update({s: s for s in ORDER})
+SIDO.update({"전남광주통합특별시": "광주전남", "전남광주": "광주전남", "광주전남": "광주전남"})
 OUT = "hist/kosis.json"
 
 
@@ -119,10 +123,21 @@ def fetch_table(org, tbl, start, end, prd="M"):
     return rows
 
 
-OTHER_SIDO = {"부산", "대구", "광주", "대전", "울산", "세종", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주",
-              "부산광역시", "대구광역시", "광주광역시", "대전광역시", "울산광역시", "세종특별자치시", "강원도", "강원특별자치도",
-              "충청북도", "충청남도", "전라북도", "전북특별자치도", "전라남도", "경상북도", "경상남도", "제주특별자치도",
-              "전국", "수도권", "지방", "비수도권", "5대광역시", "기타지방", "광역시", "도지역"}
+OTHER_SIDO = {"전국", "수도권", "지방", "비수도권", "5대광역시", "기타지방", "광역시", "도지역"}
+
+
+def _fix(reg):
+    """'광주전남 서구' → '광주 서구', '광주전남 여수시' → '전남 여수시', 세종은 '세종 세종시'."""
+    if not reg:
+        return reg
+    sd, _, rest = reg.partition(" ")
+    if sd == "광주전남":
+        if not rest:
+            return None
+        return ("광주 " if rest.split()[0] in GWANGJU_GU else "전남 ") + rest
+    if sd == "세종" and rest and not rest.startswith("세종시"):
+        return None
+    return reg
 
 
 def regions_in_order(rows, ncls):
@@ -150,7 +165,7 @@ def regions_in_order(rows, ncls):
                 else:
                     reg = f"{cur[prd]} {gu}"
                     city[prd] = gu if gu.endswith("시") else None
-        out.append(reg)
+        out.append(_fix(reg))
     return out
 
 
@@ -161,7 +176,7 @@ def region_name(names):
     if not sido:
         return None
     gu = [n for n in names if n not in SIDO and re.search(r"[시군구]$", n) and n not in ("계", "합계", "전국")]
-    return sido + (" " + " ".join(gu[:2]) if gu else "")
+    return _fix(sido + (" " + " ".join(gu[:2]) if gu else ""))
 
 
 def build_unsold(start, end):
@@ -308,9 +323,9 @@ def main():
         old = json.load(open(OUT, encoding="utf-8"))
     recent = f"{dt.date.today().year - 2}01"
     print("미분양 받는 중…", flush=True)
-    unsold = build_unsold(recent if (old.get("unsold") or {}).get("R", {}).get("서울 종로구") else "201501", end)
+    unsold = build_unsold(recent if (old.get("unsold") or {}).get("R", {}).get("부산 해운대구") else "201501", end)
     print("인구이동 받는 중…", flush=True)
-    migr = build_migration(recent if old.get("migr") else "201501", end)
+    migr = build_migration(recent if (old.get("migr") or {}).get("R", {}).get("부산 해운대구") else "201501", end)
     print("인구수 받는 중…", flush=True)
     try:
         pop = build_population(end)

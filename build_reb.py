@@ -19,7 +19,11 @@ import requests
 KEY = os.environ.get("REB_KEY", "").strip()
 BASE = "https://www.reb.or.kr/r-one/openapi"
 OUT = "hist/reb.json"
-SIDO = {"서울": "서울", "서울특별시": "서울", "경기": "경기", "경기도": "경기", "인천": "인천", "인천광역시": "인천"}
+from regions import FULL_ALIASES, ORDER
+
+SIDO = dict(FULL_ALIASES)
+SIDO.update({s: s for s in ORDER})
+GROUPS = {"전국": "전국", "수도권": "수도권", "지방": "지방", "지방권": "지방"}
 
 
 def call(svc, **params):
@@ -68,7 +72,7 @@ def region(full):
     parts = [p.strip() for p in re.split(r"[>/]", full or "") if p.strip()]
     sd = next((SIDO[p] for p in parts if p in SIDO), None)
     if not sd:
-        return "수도권" if parts and parts[-1] == "수도권" else None
+        return GROUPS.get(parts[-1]) if parts else None
     last = parts[-1]
     if last not in SIDO and not (re.search(r"[시군구]$", last) and not last.endswith("권")):
         return None  # '강북지역', '도심권' 같은 묶음은 건너뜀
@@ -171,7 +175,9 @@ def main():
     for k in ("wsale", "wjeon", "wsd", "buyer"):
         if prev.get(k):
             out[k] = prev[k]
-    have = lambda k: {t for d in (prev.get(k) or {}).get("R", {}).values() for s in d.values() for t in s}
+    # 전국으로 넓히기 전 자료(수도권만)는 처음부터 다시 받습니다
+    have = lambda k: ({t for d in (prev.get(k) or {}).get("R", {}).values() for s in d.values() for t in s}
+                      if "부산" in (prev.get(k) or {}).get("R", {}) else set())
     y = dt.date.today().year
 
     print("주간 아파트 매매가격지수 찾는 중…", flush=True)

@@ -1,7 +1,7 @@
 """손품협회 입주·분양 데이터(hist/supply.json) 만들기
 
 한국부동산원 청약홈 분양정보 조회 서비스(공공데이터포털)에서
-서울·경기·인천 아파트 분양 공고를 모아
+전국 아파트 분양 공고를 모아
   - 월별 입주 예정 세대수 (시·도, 시·군·구)
   - 월별 분양 공고 세대수
   - 앞으로 입주할 단지 목록, 다가오는 청약 일정
@@ -19,9 +19,29 @@ from collections import defaultdict
 
 import requests
 
+from regions import CAPITAL, FULL_ALIASES, GWANGJU_GU, group_of
+
 KEY = os.environ.get("DATA_GO_KR_KEY", "").strip()
 URL = "https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancDetail"
-AREAS = [("서울", "서울"), ("경기", "경기"), ("인천", "인천")]
+# 청약홈 공급지역 이름 (광주·전남 통합 뒤 이름이 바뀌었을 수 있어 둘 다 물어봅니다)
+AREAS = [("서울", "서울"), ("경기", "경기"), ("인천", "인천"), ("부산", "부산"), ("대구", "대구"), ("광주", "광주"),
+         ("대전", "대전"), ("울산", "울산"), ("세종", "세종"), ("강원", "강원"), ("충북", "충북"), ("충남", "충남"),
+         ("전북", "전북"), ("전남", "전남"), ("전남광주", "광주"), ("경북", "경북"), ("경남", "경남"), ("제주", "제주")]
+
+
+def sido_of(addr, fallback):
+    w = (addr or "").split()
+    if not w:
+        return fallback
+    t = w[0]
+    if t.startswith("전남광주") or t == "전남광주통합특별시":
+        return "광주" if len(w) > 1 and w[1] in GWANGJU_GU else "전남"
+    if t in FULL_ALIASES:
+        return FULL_ALIASES[t]
+    for full, sh in FULL_ALIASES.items():  # '서울시', '경기' 처럼 줄여 쓴 주소
+        if t == sh or (len(t) >= 2 and full.startswith(t)):
+            return sh
+    return fallback
 FROM = "2019-01-01"
 OUT = "hist/supply.json"
 
@@ -65,6 +85,8 @@ def known_regions():
     out = set()
     for line in lines:
         c = line.split("|")
+        if len(c) < 3:
+            continue
         gu = [x for x in c[2].split() if re.search(r"[시군구]$", x) and not re.search(r"\d가$", x)]
         if gu:
             out.add(c[1] + " " + " ".join(gu))
@@ -116,8 +138,13 @@ def main():
     pb = defaultdict(lambda: defaultdict(int))     # 지역 -> 공고월 -> 세대
     upcoming, schedule = [], []
     seen = set()
-    for area, short in AREAS:
-        for r in fetch(area):
+    for area, area_short in AREAS:
+        try:
+            got = fetch(area)
+        except RuntimeError as e:
+            print(f"  {area}: {e}", flush=True)
+            continue
+        for r in got:
             key = r.get("HOUSE_MANAGE_NO"), r.get("PBLANC_NO")
             if key in seen:
                 continue
@@ -125,8 +152,9 @@ def main():
             n = int(r.get("TOT_SUPLY_HSHLDCO") or 0)
             if n <= 0:
                 continue
-            gu = gu_of(r.get("HSSPLY_ADRES"), short)
-            regs = [short, "수도권"] + ([gu] if gu else [])
+            short = sido_of(r.get("HSSPLY_ADRES"), area_short)
+            gu = "세종 세종시" if short == "세종" else gu_of(r.get("HSSPLY_ADRES"), short)
+            regs = [short, group_of(short), "전국"] + ([gu] if gu else [])
             m = ym_ok(r.get("MVN_PREARNGE_YM"))
             p = ym_ok(r.get("RCRIT_PBLANC_DE"))
             for k in regs:
