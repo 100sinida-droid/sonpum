@@ -16,6 +16,7 @@ jobs:
       TZ: Asia/Seoul
       DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
       KOSIS_KEY: ${{ secrets.KOSIS_KEY }}
+      REB_KEY: ${{ secrets.REB_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,13 +25,15 @@ jobs:
       - run: pip install requests
       - run: python build_supply.py
         continue-on-error: true
+      - run: python build_reb.py
+        continue-on-error: true
       - run: python build_kosis.py
         continue-on-error: true
       - name: 바뀐 데이터 올리기
         run: |
           git config user.name "sonpum-bot"
           git config user.email "sonpum-bot@users.noreply.github.com"
-          git add hist/supply.json hist/kosis.json 2>/dev/null || git add hist/supply.json 2>/dev/null || true
+          for f in hist/supply.json hist/kosis.json hist/reb.json; do [ -f "$f" ] && git add "$f"; done; true
           git diff --cached --quiet && echo "변경 없음" && exit 0
           git commit -m "입주·분양 데이터 갱신 $(date +%F)"
           git pull --rebase
