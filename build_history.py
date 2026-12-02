@@ -36,6 +36,11 @@ OUT = "hist"
 
 # ── 내려받기 ─────────────────────────────────────────────
 CACHE = ".rawcache"
+NEW_FILES = [0]
+
+
+class LimitHit(Exception):
+    pass
 
 
 def refresh(sess):
@@ -52,7 +57,7 @@ def fetch_csv(sess, code, name, frm, to, kind):
     """국토부 CSV 한 덩어리. 서버가 가끔 자료를 덜 보내므로 두 번 받아 건수가 같을 때만 믿습니다.
     지난 달 자료는 .rawcache 에 저장해 두고 다시 받지 않습니다."""
     old = dt.date.fromisoformat(to) < dt.date.today() - dt.timedelta(days=120)
-    cf = os.path.join(CACHE, f"v2_{kind}_{code}_{frm}_{to}.csv.gz")
+    cf = os.path.join(CACHE, f"v3_{kind}_{code}_{frm}_{to}.csv.gz")
     if old and os.path.exists(cf):
         with gzip.open(cf, "rt", encoding="utf-8") as f:
             return f.read()
@@ -72,6 +77,7 @@ def fetch_csv(sess, code, name, frm, to, kind):
         os.makedirs(CACHE, exist_ok=True)
         with gzip.open(cf, "wt", encoding="utf-8") as f:
             f.write(best)
+        NEW_FILES[0] += 1
     return best
 
 
@@ -99,12 +105,16 @@ def _download(sess, code, name, frm, to, kind):
                 if "시군구" in t:
                     text = t
                     break
+            if text is None and "다운로드 횟수" in r.content.decode("utf-8", "replace"):
+                raise LimitHit("국토부 일일 다운로드 한도(100건)에 걸렸어요")
             if text is None:
                 snip = r.content[:200].decode("utf-8", "replace").replace("\n", " ")
                 raise RuntimeError(f"CSV 형식을 읽지 못함 ({len(r.content)}바이트: {snip[:120]})")
             if not text.rstrip().endswith('"'):
                 raise RuntimeError("응답이 중간에 끊김")
             return text
+        except LimitHit:
+            raise
         except Exception as e:  # noqa: BLE001
             print(f"  {name} {frm}~{to} 재시도 {attempt + 1}/{len(waits)}: {e}", flush=True)
             time.sleep(w)
@@ -143,27 +153,10 @@ def rows_of(text, need):
 
 
 def get_rows(sess, code, name, frm, to, kind, need):
-    """한 달씩 받고, 건수가 이상하게 적은 달은 한 번 더 받아 많은 쪽을 씁니다."""
-    d0, d1 = dt.date.fromisoformat(frm), dt.date.fromisoformat(to)
-    spans, cur = [], d0
-    while cur <= d1:
-        end = min(dt.date(cur.year + (cur.month == 12), cur.month % 12 + 1, 1) - dt.timedelta(days=1), d1)
-        spans.append((cur, end))
-        cur = end + dt.timedelta(days=1)
-    got = [rows_of(fetch_csv(sess, code, name, a.isoformat(), b.isoformat(), kind), need) for a, b in spans]
-    full = [len(g) for (a, b), g in zip(spans, got) if (b - a).days >= 27]
-    if full:
-        mid = sorted(full)[len(full) // 2]
-        for k, ((a, b), g) in enumerate(zip(spans, got)):
-            if (b - a).days >= 27 and len(g) < mid * 0.35 and b < dt.date.today() - dt.timedelta(days=45):
-                cf = os.path.join(CACHE, f"v2_{kind}_{code}_{a.isoformat()}_{b.isoformat()}.csv.gz")
-                if os.path.exists(cf):
-                    os.remove(cf)
-                again = rows_of(fetch_csv(sess, code, name, a.isoformat(), b.isoformat(), kind), need)
-                print(f"  {name} {a:%Y-%m} 건수 확인: {len(g)} → {len(again)}", flush=True)
-                if len(again) > len(g):
-                    got[k] = again
-    return [r for g in got for r in g]
+    """한 해치를 한 번에 받습니다(국토부 하루 다운로드 100건 제한 때문에 덩어리를 크게).
+    끊긴 응답은 fetch_csv 가 두 번 받아 건수를 맞춰 걸러 냅니다."""
+    return rows_of(fetch_csv(sess, code, name, frm, to, kind), need)
+
 
 def num(s):
     try:
@@ -400,4 +393,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except LimitHit as e:
+        print(f"{e} — 이번 실행에서 새로 받아 둔 해 {NEW_FILES[0]}개는 저장했고, 다음 실행에서 이어 받아요.", flush=True)
+        with open("incomplete.flag", "w") as f:
+            f.write(str(NEW_FILES[0]))
+        sys.exit(0)
