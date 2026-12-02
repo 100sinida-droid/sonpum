@@ -111,9 +111,14 @@ def sample(rows):
     print("  분류 예시:", [(r.get("C1_NM"), r.get("C2_NM"), r.get("C3_NM"), r.get("ITM_NM"), r.get("UNIT_NM"), r.get("PRD_DE")) for r in rows[:12]], flush=True)
 
 
-def build(name, words, must, avoid=(), orgs=None, prefer=(), years=10, prds=("M", "Q", "Y"), min_regions=1):
+def build(name, words, must, avoid=(), orgs=None, prefer=(), years=10, prds=("M", "Q", "Y"), min_regions=1, tables=(), recent=False):
     print(f"{name} 찾는 중…", flush=True)
-    for t in find(words, must, avoid, orgs, prefer)[:5]:
+    cands = [{"ORG_ID": o, "TBL_ID": t, "TBL_NM": n} for o, t, n in tables]
+    found = find(words, must, avoid, orgs, prefer) if words else []
+    if recent:  # 최근 3년 안에 갱신된 표만
+        y = dt.date.today().year - 3
+        found = [t for t in found if str(t.get("END_PRD_DE") or "")[:4].isdigit() and int(str(t["END_PRD_DE"])[:4]) >= y]
+    for t in cands + found[:8 if recent else 5]:
         try:
             rows, prd = fetch_any(t, years, prds)
         except Exception as e:  # noqa: BLE001
@@ -143,7 +148,7 @@ def main():
         "m2": dict(words=["통화 및 유동성 M2", "M2 광의통화", "광의통화"], must=["M2"], avoid=("구성",), years=12, prds=("M",)),
         "thp": dict(words=["토지거래허가 현황", "토지거래허가", "토지거래 허가 현황"], must=["토지거래"], prefer=("허가", "현황"), years=10, prds=("M", "Y")),
         "frgn": dict(words=["외국인주민 현황 시군구", "지방자치단체 외국인주민 현황", "시군구별 외국인주민"], must=["외국인"], prefer=("시군구", "지방자치단체"), years=8, prds=("Y",), min_regions=50),
-        "emp": dict(words=["시군구별 사업체수 및 종사자수", "시도 시군구 사업체수 종사자수", "전국사업체조사 시군구", "시군구 산업별 사업체수 종사자수"], must=["종사자"], avoid=("성별", "규모별", "조직형태", "대표자", "연령", "농림어업", "외국인"), prefer=("시군구", "시·군·구"), years=3, prds=("Y",), min_regions=100),
+        "emp": dict(words=["시군구별 산업별 사업체수 종사자수", "시군구별 사업체수 및 종사자수", "시군구 산업대분류별 사업체수 종사자수", "전국사업체조사 시군구", "시도 산업 사업체구분별 사업체수 종사자수"], must=["종사자"], avoid=("성별", "규모별", "조직형태", "대표자", "연령", "농림어업", "외국인", "제품별", "읍면", "창설", "제조업"), prefer=("시군구", "시·군·구"), years=2, prds=("Y",), min_regions=100, recent=True),
     }
     only = sys.argv[1:]
     for key, job in jobs.items():

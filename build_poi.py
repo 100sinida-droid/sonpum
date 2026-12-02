@@ -60,6 +60,8 @@ def schools():
         total = total or int(body.get("totalCount") or 0)
         if page == 1:
             print(f"  학교 전체 {total}곳 · 예시 {items[:1]}", flush=True)
+            if not total:
+                raise RuntimeError(f"학교 자료가 비어 있어요: {str(js)[:300]}")
         for it in items:
             if str(it.get("operSttus", "운영")).strip() not in ("운영", ""):
                 continue
@@ -76,6 +78,7 @@ def schools():
 
 
 SBASE = "https://apis.data.go.kr/B553077/api/open/sdsc2"
+SGG_CD = {}
 
 
 def store_codes():
@@ -102,6 +105,8 @@ def stores():
                 reg = region_of(f"{it.get('ctprvnNm', '')} {it.get('signguNm', '')}")
                 if not reg:
                     continue
+                if it.get("signguCd"):
+                    SGG_CD[str(it["signguCd"])] = reg
                 mid = it.get("indsMclsNm") or ""
                 key = "학원" if "학원" in mid or "학원" in (it.get("indsSclsNm") or "") else ("병원·의원" if any(w in mid for w in ("의원", "병원")) else name)
                 for k in (reg, reg.split()[0]):
@@ -110,7 +115,80 @@ def stores():
                 break
             page += 1
             time.sleep(0.2)
+    # 시·군·구별 전체 업소 수와 음식점·소매 수: 한 건만 물어보고 전체 건수(totalCount)만 읽습니다
+    lcls = {"전체": None}
+    for nm, cd in codes.items():
+        if nm and ("음식" in nm or nm == "소매"):
+            lcls[nm] = cd
+    print(f"  시·군·구 코드 {len(SGG_CD)}개 · 업소 수 집계 {list(lcls)}", flush=True)
+    fails = 0
+    for cd, reg in sorted(SGG_CD.items()):
+        for nm, lc in lcls.items():
+            if fails >= 15:
+                break
+            prm = {"divId": "signguCd", "key": cd, "numOfRows": 1, "pageNo": 1, "type": "json"}
+            if lc:
+                prm["indsLclsCd"] = lc
+            try:
+                js = get(f"{SBASE}/storeListInDong", prm, tries=2)
+                n = int((js.get("body") or {}).get("totalCount") or 0)
+            except Exception as e:  # noqa: BLE001
+                fails += 1
+                print(f"  {reg} {nm} 건수 실패: {e}", flush=True)
+                continue
+            key = "전체" if nm == "전체" else ("음식점" if "음식" in nm else nm)
+            for k in (reg, reg.split()[0]):
+                out[k][key] += n
+            time.sleep(0.12)
     return {k: dict(v) for k, v in out.items()}
+
+
+def facilities():
+    """기피시설: 보건복지부 전국 화장시설·봉안시설 현황 (시·군·구별 곳 수와 이름)."""
+    import re as _re
+    out = defaultdict(lambda: {"화장시설": 0, "봉안시설": 0, "list": []})
+    ok = 0
+    for kind, path in (("화장시설", "ODMS_DATA_05_1/callData05_1Api"), ("봉안시설", "ODMS_DATA_07_1/callData07_1Api")):
+        page, got = 1, 0
+        while page <= 30:
+            try:
+                r = requests.get(f"https://apis.data.go.kr/1352000/{path}", params={"serviceKey": KEY, "pageNo": page, "numOfRows": 500, "apiType": "JSON"}, timeout=60)
+                txt = r.text
+            except Exception as e:  # noqa: BLE001
+                print(f"  {kind} 실패: {e}", flush=True)
+                break
+            items = []
+            try:
+                js = json.loads(txt)
+                body = js.get("body") or (js.get("response") or {}).get("body") or {}
+                it = body.get("items") or []
+                if isinstance(it, dict):
+                    it = it.get("item") or []
+                items = it if isinstance(it, list) else [it]
+            except ValueError:
+                for blk in _re.findall(r"<item>(.*?)</item>", txt, _re.S):
+                    items.append({m[0]: m[1] for m in _re.findall(r"<(\w+)>([^<]*)</\1>", blk)})
+            if page == 1:
+                print(f"  {kind}: 첫 쪽 {len(items)}곳 · {txt[:160] if not items else items[:1]}", flush=True)
+            if not items:
+                break
+            for it in items:
+                reg = region_of(f"{it.get('ctpv', '')} {it.get('sigungu', '')}") or reg_from(it.get("addr"))
+                if not reg:
+                    continue
+                got += 1
+                for k in (reg, reg.split()[0]):
+                    out[k][kind] += 1
+                if len(out[reg]["list"]) < 12:
+                    out[reg]["list"].append(f"{kind[:2]}·{(it.get('fcltNm') or '').strip()}")
+            if len(items) < 500:
+                break
+            page += 1
+        print(f"  {kind} {got}곳", flush=True)
+        ok += got
+    if not ok:
+        raise RuntimeError("기피시설 자료를 받지 못했어요")
+    return {k: v for k, v in out.items()}
 
 
 def main():
@@ -118,13 +196,16 @@ def main():
         print("DATA_GO_KR_KEY 가 없어 건너뜁니다.")
         return
     old = json.load(open(OUT, encoding="utf-8")) if os.path.exists(OUT) else {}
-    if old.get("school") and old.get("store") and dt.date.today().weekday() != 6 and "--force" not in sys.argv:
+    full = old.get("school") and old.get("store") and old.get("avoid") and any("전체" in v for v in (old.get("store") or {}).values())
+    if full and dt.date.today().weekday() != 6 and "--force" not in sys.argv:
         print("이번 주 자료가 있어 건너뜁니다.")
         return
-    out = {"updated": dt.date.today().isoformat(), "source": "공공데이터포털 (전국초중등학교위치표준데이터, 소상공인시장진흥공단 상가(상권)정보)"}
-    for key, fn in (("school", schools), ("store", stores)):
+    out = {"updated": dt.date.today().isoformat(), "source": "공공데이터포털 (전국초중등학교위치표준데이터, 소상공인시장진흥공단 상가(상권)정보, 보건복지부 화장·봉안시설 현황)"}
+    for key, fn in (("school", schools), ("store", stores), ("avoid", facilities)):
         try:
             out[key] = fn()
+            if not out[key]:
+                raise RuntimeError("빈 결과")
             print(f"{key}: 지역 {len(out[key])}곳", flush=True)
         except Exception as e:  # noqa: BLE001
             print(f"{key} 실패 (활용신청 승인 전이면 정상): {e}", flush=True)
