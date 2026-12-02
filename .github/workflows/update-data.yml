@@ -11,7 +11,7 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 80
     env:
       TZ: Asia/Seoul
     steps:
@@ -26,6 +26,7 @@ jobs:
           git config user.name "sonpum-bot"
           git config user.email "sonpum-bot@users.noreply.github.com"
           git add data.js
+          [ -f geo/dong.json ] && git add geo/dong.json; true
           git diff --cached --quiet && echo "변경 없음" && exit 0
           git commit -m "실거래 데이터 갱신 $(date +%F)"
           git pull --rebase
