@@ -520,8 +520,7 @@ textarea.memo{width:100%;background:var(--panel2);border:1px solid var(--line);c
 /* ▼ 카카오 지도 앱 키(JavaScript 키)를 따옴표 안에 넣으세요. 비워 두면 오픈스트리트맵(한글 지명)으로 보여요. */
 window.KAKAO_KEY = 'd453822cb7cb33406a188d8890eb0bf3';
 </script>
-<script src="data.js"></script>
-<script>
+<script type="text/plain" id="appjs">
 /* ===== 데이터 ===== */
 const D = window.IMJANG || {complexes:'',videos:'',geo:'',updated:''};
 const CX = D.complexes.trim().split('\n').map((l,i)=>{ const c=l.split('|');
@@ -1296,6 +1295,18 @@ refreshStats().then(()=>{ if(S.nick) sendVisit(); if(cur==='home') renderPoll();
 setInterval(refreshStats,30000);
 if(!S.nick){ $('nickBg').classList.add('on'); setTimeout(()=>$('nickIn').focus(),50); }
 </script>
-<script src="lab.js"></script>
+<script>
+/* 단지 자료(data.js)를 압축본(data.js.gz)으로 먼저 받아 처음 접속을 빠르게 합니다. 안 되면 원래 파일로 받아요. */
+(async()=>{
+  const add=o=>new Promise((ok,no)=>{ const s=document.createElement('script'); if(o.text!=null){ s.text=o.text; document.body.appendChild(s); ok(); } else { s.src=o.url; s.onload=ok; s.onerror=no; document.body.appendChild(s); } });
+  let txt=null;
+  try{ if('DecompressionStream' in window){ const r=await fetch('/data.js.gz',{cache:'no-cache'}); const ct=r.headers.get('content-type')||'';
+    if(r.ok&&!ct.includes('text/html')){ const b=new Uint8Array(await r.arrayBuffer());
+      txt=(b[0]===0x1f&&b[1]===0x8b)?await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text():new TextDecoder().decode(b); } } }catch(e){ txt=null; }
+  if(txt&&txt.includes('window.IMJANG')) await add({text:txt}); else await add({url:'data.js'});
+  await add({text:document.getElementById('appjs').textContent});
+  await add({url:'lab.js'});
+})();
+</script>
 </body>
 </html>

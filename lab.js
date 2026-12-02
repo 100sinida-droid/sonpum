@@ -23,8 +23,17 @@ const guOf=c=>c.loc.split(' ').filter(w=>/[시군구]$/.test(w)&&!/\d가$/.test(
 const regOf=c=>c.sido+' '+guOf(c);
 const ymL=m=>(m.length===4?'20'+m.slice(0,2)+'.'+m.slice(2):m.slice(0,4)+'.'+m.slice(4));
 
-async function getJSON(u){ const r=await fetch(u,{cache:'no-cache'}); const ct=r.headers.get('content-type')||''; if(!r.ok||ct.includes('text/html')) throw new Error(r.ok||r.status===404?'분석 데이터를 만드는 중이에요. 국토부 자료를 2015년부터 차례로 받고 있어서, 다 받으면 자동으로 채워져요.':'불러오기 실패 '+r.status); try{ return await r.json(); }catch(e){ throw new Error('분석 데이터를 만드는 중이에요. 잠시 뒤 다시 열어 주세요.'); } }
-async function loadBase(){ if(!RJ) RJ=await getJSON('/hist/regions.json'); if(!CS) CS=await getJSON('/hist/cxsum.json'); }
+async function gzJSON(u){ // 압축본(.gz)이 있으면 그걸 받아 브라우저에서 풉니다 (처음 접속 때 받는 양이 5~8배 줄어요)
+  if(!('DecompressionStream' in window)) return null;
+  try{ const r=await fetch(u+'.gz',{cache:'no-cache'}); const ct=r.headers.get('content-type')||''; if(!r.ok||ct.includes('text/html')) return null;
+    const b=new Uint8Array(await r.arrayBuffer()); const t=(b[0]===0x1f&&b[1]===0x8b)?await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text():new TextDecoder().decode(b);
+    return JSON.parse(t); }catch(e){ return null; } }
+const JCACHE={};
+function getJSON(u){ return JCACHE[u]||(JCACHE[u]=(async()=>{ const g=await gzJSON(u); if(g) return g;
+  const r=await fetch(u,{cache:'no-cache'}); const ct=r.headers.get('content-type')||''; if(!r.ok||ct.includes('text/html')) throw new Error(r.ok||r.status===404?'분석 데이터를 만드는 중이에요. 국토부 자료를 2015년부터 차례로 받고 있어서, 다 받으면 자동으로 채워져요.':'불러오기 실패 '+r.status); try{ return await r.json(); }catch(e){ throw new Error('분석 데이터를 만드는 중이에요. 잠시 뒤 다시 열어 주세요.'); } })().catch(e=>{ delete JCACHE[u]; throw e; })); }
+async function loadBase(){ if(RJ&&CS) return; const [a,b]=await Promise.all([getJSON('/hist/regions.json'),getJSON('/hist/cxsum.json')]); RJ=a; CS=b; }
+// 홈에 들어온 뒤 한가할 때 분석실 자료를 미리 받아 두면, 분석실을 처음 눌러도 바로 열려요.
+setTimeout(()=>{ const go=()=>loadBase().catch(()=>{}); (window.requestIdleCallback||setTimeout)(go,{timeout:4000}); },3000);
 async function loadCx(reg){ if(!CXF[reg]) CXF[reg]=await getJSON('/hist/cx/'+encodeURIComponent(slug(reg))+'.json').catch(()=>({})); return CXF[reg]; }
 function regionKeys(){ return Object.keys(RJ.R).filter(k=>k.includes(' ')&&!k.includes('테스트')).sort(); }
 function sum(c){ const s=CS&&CS.c[c.id]; if(!s) return null; const [peak,peakYm,last,lastYm,jr,ppa]=s; return {peak,peakYm,last,lastYm,jr:jr>0?jr/1000:null,ppa,drop:peak&&last?(last/peak-1)*100:null}; }
