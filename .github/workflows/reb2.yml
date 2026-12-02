@@ -1,0 +1,36 @@
+name: 손품협회 부동산원 추가 지표 갱신
+
+on:
+  schedule:
+    - cron: "43 8 * * 5"   # 매주 금요일 오후 5시 43분
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  reb2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      TZ: Asia/Seoul
+      REB_KEY: ${{ secrets.REB_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - run: python build_reb2.py
+        timeout-minutes: 110
+        continue-on-error: true
+      - run: python make_gz.py hist/reb2.json
+      - name: 바뀐 데이터 올리기
+        run: |
+          git config user.name "sonpum-bot"
+          git config user.email "sonpum-bot@users.noreply.github.com"
+          for f in hist/reb2.json hist/reb2.json.gz; do [ -f "$f" ] && git add "$f"; done; true
+          git diff --cached --quiet && echo "변경 없음" && exit 0
+          git commit -m "부동산원 추가 지표 갱신 $(date +%F)"
+          git pull --rebase
+          git push
