@@ -1317,7 +1317,7 @@ window.renderToday=async function(){
   const short=T.slice(0,5).map(x=>x.length>54?x.slice(0,52)+'…':x);
   const share=`${head}\n${link}\n\n${short.join('\n')}\n\n👆 위 링크에서 오늘 정보 전체 보기`;
   box.innerHTML=`<div class="td-hero"><div class="td-date">${Y}년 ${Mo}월 ${D}일 (${DW})</div><h2>오늘의 부동산 생생정보</h2><p>매일 새로 고쳐지는 전국 아파트 시세·거래·청약·입주 소식이에요. 단톡방에 공유해 보세요.</p>
-    <div class="td-btns"><button class="td-share" id="tdKakao">📢 매일 부동산 생생정보 공유</button><button class="td-link" id="tdLink">🔗 링크만 복사</button></div><small class="td-tip">PC는 눌러서 복사한 뒤 단톡방에 붙여 넣으세요. 휴대폰은 바로 카카오톡을 고르면 돼요. 글 아래에 <b>링크 미리보기(사진+제목)</b>가 자동으로 붙어요.</small></div>
+    <div class="td-btns"><button class="td-share" id="tdKakao">📢 손품협회 부동산 정보공유</button><button class="td-link" id="tdLink">🔗 링크만 복사</button></div><small class="td-tip">PC는 눌러서 복사한 뒤 단톡방에 붙여 넣으세요. 휴대폰은 바로 카카오톡을 고르면 돼요. 글 아래에 <b>링크 미리보기(사진+제목)</b>가 자동으로 붙어요.</small></div>
     <div class="td-grid">${C.join('')||'<div class="card"><div class="empty">오늘 정보를 준비하는 중이에요.</div></div>'}</div>
     <div class="card td-prev"><div class="td-h"><span>💬</span>공유하면 이렇게 보내져요</div><pre>${esc(share)}</pre></div>
     <p class="td-foot">공공데이터(국토교통부·한국부동산원·청약홈·KOSIS·한국은행)로 자동으로 만든 정보예요. 투자 권유가 아닙니다.</p>`;
