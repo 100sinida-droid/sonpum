@@ -173,6 +173,51 @@ def ym_ok(s):
     return s[:6] if len(s) >= 6 and s[:2] == "20" else None
 
 
+RURL = "https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getRemndrLttotPblancDetail"
+
+
+def remnants(today):
+    """무순위·잔여세대(줍줍) 공고: 최근 120일 공고분."""
+    since = (today - dt.timedelta(days=120)).isoformat()
+    rows, page = [], 1
+    while page <= 20:
+        j = None
+        for attempt in range(3):
+            try:
+                r = requests.get(RURL, params={"page": page, "perPage": 500, "serviceKey": KEY, "cond[RCRIT_PBLANC_DE::GTE]": since}, timeout=60)
+                r.raise_for_status()
+                j = r.json()
+                break
+            except Exception as e:  # noqa: BLE001
+                print(f"  무순위 {page}쪽 재시도 {attempt + 1}/3: {e}", flush=True)
+                time.sleep(8)
+        if j is None:
+            break
+        data = j.get("data") or []
+        if page == 1:
+            print(f"  무순위 응답 예시: {data[:1]}", flush=True)
+        rows += data
+        if not data or len(rows) >= (j.get("matchCount") or j.get("totalCount") or 0):
+            break
+        page += 1
+    out = []
+    for r in rows:
+        addr = (r.get("HSSPLY_ADRES") or "").strip()
+        short = sido_of(addr, "")
+        gu = ("세종 세종시" if short == "세종" else gu_of(addr, short)) if short else ""
+        out.append({
+            "n": (r.get("HOUSE_NM") or "").strip(), "a": addr, "r": gu or short, "h": int(r.get("TOT_SUPLY_HSHLDCO") or 0),
+            "pb": (r.get("RCRIT_PBLANC_DE") or "")[:10],
+            "rb": (r.get("SUBSCRPT_RCEPT_BGNDE") or r.get("RCEPT_BGNDE") or "")[:10],
+            "re": (r.get("SUBSCRPT_RCEPT_ENDDE") or r.get("RCEPT_ENDDE") or "")[:10],
+            "w": (r.get("PRZWNER_PRESNATN_DE") or "")[:10], "u": r.get("PBLANC_URL") or "",
+            "t": (r.get("HOUSE_SECD_NM") or r.get("HOUSE_DTL_SECD_NM") or "").strip(),
+        })
+    out.sort(key=lambda x: x["rb"] or x["pb"], reverse=True)
+    print(f"무순위·잔여세대 공고 {len(out)}건", flush=True)
+    return out
+
+
 def main():
     if not KEY:
         print("DATA_GO_KR_KEY 가 없어 입주·분양 데이터를 건너뜁니다.")
@@ -247,6 +292,16 @@ def main():
             cmp = json.load(open(OUT, encoding="utf-8")).get("cmp") or []
         except Exception:  # noqa: BLE001
             cmp = []
+    try:
+        rem = remnants(today)
+    except Exception as e:  # noqa: BLE001
+        print("무순위 공고 실패 (활용신청 전이면 정상):", e, flush=True)
+        rem = []
+    if not rem and os.path.exists(OUT):
+        try:
+            rem = json.load(open(OUT, encoding="utf-8")).get("rem") or []
+        except Exception:  # noqa: BLE001
+            rem = []
     out = {
         "updated": today.isoformat(),
         "source": "한국부동산원 청약홈 분양정보·청약접수 경쟁률 조회 서비스(공공데이터포털)",
@@ -255,6 +310,7 @@ def main():
         "up": upcoming,
         "sch": schedule,
         "cmp": cmp,
+        "rem": rem,
     }
     os.makedirs("hist", exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
