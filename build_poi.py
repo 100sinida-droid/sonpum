@@ -213,7 +213,7 @@ def main():
         print("DATA_GO_KR_KEY 가 없어 건너뜁니다.")
         return
     old = json.load(open(OUT, encoding="utf-8")) if os.path.exists(OUT) else {}
-    full = old.get("school") and old.get("store") and old.get("avoid") and any("전체" in v for v in (old.get("store") or {}).values())
+    full = old.get("school") and old.get("store") and old.get("avoid") and sum("전체" in v for v in (old.get("store") or {}).values()) >= 0.95 * len(old.get("store") or {1: 1})  # 업소 수가 거의 다 차야 이번 주는 건너뜀
     if full and dt.date.today().weekday() != 6 and "--force" not in sys.argv:
         print("이번 주 자료가 있어 건너뜁니다.")
         return
