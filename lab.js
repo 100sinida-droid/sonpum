@@ -1386,7 +1386,7 @@ async signal(){
 async newhigh(){
   const rec=ymBack(LAB.nhm||3);
   const all=CX.filter(c=>inC(c)).map(c=>({c,s:sum(c)})).filter(x=>x.s&&x.s.peak&&x.s.last&&x.c.cnt>=6);
-  const hi=all.filter(x=>x.s.drop!=null&&x.s.drop>=-0.5&&ym6(x.s.lastYm)>=rec);
+  const hi=all.filter(x=>x.s.drop!=null&&x.s.drop>=-1&&ym6(x.s.lastYm)>=rec);
   LAB.nhs=LAB.nhs||'p';
   const srt=LAB.nhs==='p'?(a,b)=>b.s.last-a.s.last:LAB.nhs==='ppa'?(a,b)=>(b.s.ppa||0)-(a.s.ppa||0):(a,b)=>ym6(b.s.lastYm).localeCompare(ym6(a.s.lastYm))||b.s.last-a.s.last;
   const by={}; all.forEach(x=>{ const k=regOf(x.c); (by[k]=by[k]||{n:0,h:0}).n++; }); hi.forEach(x=>by[regOf(x.c)].h++);
