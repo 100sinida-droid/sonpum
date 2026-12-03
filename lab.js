@@ -1313,15 +1313,26 @@ window.renderToday=async function(){
     T.push(`🏡 오늘의 단지: ${c.name}(${c.sido} ${guOf(c)}) 최근 ${fmtS(s.last)}`); } }
 
   const head=`🏠 [손품협회] ${Mo}/${D}(${DW}) 부동산 생생정보`;
-  const share=`${head}\n👉 ${link}\n\n${T.join('\n')}\n\n👉 오늘 정보 전체 보기\n${link}`;
+  // 카톡은 글이 길어 '전체보기'로 접히면 링크 미리보기 카드를 안 붙여요 → 핵심 5줄만, 링크는 한 번만
+  const short=T.slice(0,5).map(x=>x.length>54?x.slice(0,52)+'…':x);
+  const share=`${head}\n${link}\n\n${short.join('\n')}\n\n👆 위 링크에서 오늘 정보 전체 보기`;
   box.innerHTML=`<div class="td-hero"><div class="td-date">${Y}년 ${Mo}월 ${D}일 (${DW})</div><h2>오늘의 부동산 생생정보</h2><p>매일 새로 고쳐지는 전국 아파트 시세·거래·청약·입주 소식이에요. 단톡방에 공유해 보세요.</p>
-    <div class="td-btns"><button class="td-share" id="tdShare">📢 매일 부동산 생생정보 공유</button><button class="td-link" id="tdLink">🔗 링크만 복사</button></div></div>
+    <div class="td-btns"><button class="td-share" id="tdKakao">💬 카카오톡으로 보내기</button><button class="td-link" id="tdShare">📋 생생정보 글 복사</button><button class="td-link" id="tdLink">🔗 링크만 복사</button></div><small class="td-tip">카카오톡으로 보내기를 누르면 미리보기 사진과 <b>‘오늘 정보 보기’ 버튼</b>이 달린 카드로 보내져요.</small></div>
     <div class="td-grid">${C.join('')||'<div class="card"><div class="empty">오늘 정보를 준비하는 중이에요.</div></div>'}</div>
     <div class="card td-prev"><div class="td-h"><span>💬</span>공유하면 이렇게 보내져요</div><pre>${esc(share)}</pre></div>
     <p class="td-foot">공공데이터(국토교통부·한국부동산원·청약홈·KOSIS·한국은행)로 자동으로 만든 정보예요. 투자 권유가 아닙니다.</p>`;
   const cp=(t,msg)=>{ const done=()=>toast(msg); if(navigator.clipboard&&window.isSecureContext) navigator.clipboard.writeText(t).then(done).catch(()=>{ prompt('아래 내용을 복사하세요',t); }); else prompt('아래 내용을 복사하세요',t); };
   $('tdShare').onclick=()=>{ track('share','today'); if(navigator.share&&matchMedia('(pointer:coarse)').matches){ navigator.share({title:head,text:share.replace(link,'').trim(),url:link}).catch(()=>{}); return; } cp(share,'오늘의 생생정보를 복사했어요! 카톡 단톡방에 붙여 넣어 보세요'); };
   $('tdLink').onclick=()=>{ track('share','today-link'); cp(`${head}\n${link}`,'링크를 복사했어요!'); };
+  $('tdKakao').onclick=()=>{ track('share','today-kakao');
+    const send=()=>{ try{ if(!Kakao.isInitialized()) Kakao.init((window.KAKAO_KEY||'').trim());
+      Kakao.Share.sendDefault({objectType:'feed',
+        content:{title:`📢 ${Mo}월 ${D}일(${DW}) 부동산 생생정보`,description:short.slice(0,3).join('\n').slice(0,180),imageUrl:location.origin+'/og.png',imageWidth:1200,imageHeight:630,link:{mobileWebUrl:link,webUrl:link}},
+        buttons:[{title:'오늘 정보 보기',link:{mobileWebUrl:link,webUrl:link}},{title:'우리 동네 신호등',link:{mobileWebUrl:location.origin+'/?s=t',webUrl:location.origin+'/?s=t'}}]});
+      }catch(e){ cp(share,'카카오톡 공유창을 열지 못해 글을 복사했어요. 단톡방에 붙여 넣어 주세요'); } };
+    if(window.Kakao&&Kakao.Share) return send();
+    const sc=document.createElement('script'); sc.src='https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js'; sc.crossOrigin='anonymous';
+    sc.onload=send; sc.onerror=()=>cp(share,'카카오톡 공유창을 열지 못해 글을 복사했어요. 단톡방에 붙여 넣어 주세요'); document.head.appendChild(sc); };
 };
 
 /* ─────────── 오픈채팅 관심사로 만든 새 화면 (2026-12) ─────────── */
