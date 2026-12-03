@@ -123,7 +123,13 @@ def stores():
             lcls[nm] = cd
     print(f"  시·군·구 코드 {len(SGG_CD)}개 · 업소 수 집계 {list(lcls)}", flush=True)
     fails, t0 = 0, time.time()
-    for cd, reg in sorted(SGG_CD.items()):
+    try:  # 지난번에 '전체' 업소 수를 못 받은 지역부터 셉니다 (몇 번 돌면 전국이 채워져요)
+        _old = (json.load(open(OUT, encoding="utf-8")).get("store") or {})
+    except Exception:  # noqa: BLE001
+        _old = {}
+    order = sorted(SGG_CD.items(), key=lambda kv: (("전체" in (_old.get(kv[1]) or {})), kv[0]))
+    print(f"  업소 수 아직 없는 지역 {sum(1 for _, r in order if '전체' not in (_old.get(r) or {}))}곳부터", flush=True)
+    for cd, reg in order:
         if fails >= 25 or time.time() - t0 > 40 * 60:
             print(f"  업소 수 집계 중단 (연속 실패 {fails}번 또는 40분 넘음)", flush=True)
             break
