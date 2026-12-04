@@ -183,8 +183,9 @@ window.renderLab=async function(){
   if(window.__LABTAB){ LAB.tab=window.__LABTAB; window.__LABTAB=null; }
   const box=$('lab'); if(!box) return;
   const tabs=BUNDLES.map(([b,ts])=>`<div class="lab-bundle"><span>${b}</span><div class="chips">${ts.map(([k,t])=>`<button class="chip ${k===LAB.tab?'on':''}" data-lt="${k}">${t}</button>`).join('')}</div></div>`).join('');
-  box.innerHTML=`<div class="card"><div class="lab-head"><div><div class="sec-title" style="margin:0"><span class="bar"></span>손품 분석실</div><small style="color:var(--sub)">국토교통부 실거래가 2015년~ <span id="labScope">전국</span> 아파트 매매·전세 <span id="labUp"></span></small><div><span class="lab-free">📊 분석 화면 <b>${BUNDLES.reduce((a,b)=>a+b[1].length,0)}개</b> · 전부 무료 · 가입 없음</span></div></div></div>${tabs}</div><div id="labBody"><div class="empty" style="padding:40px">분석 자료를 불러오는 중…</div></div>`;
+  box.innerHTML=`<div class="card"><div class="lab-head"><div><div class="sec-title" style="margin:0"><span class="bar"></span>손품 분석실</div><small style="color:var(--sub)">국토교통부 실거래가 2015년~ <span id="labScope">전국</span> 아파트 매매·전세 <span id="labUp"></span></small><div><span class="lab-free">📊 분석 화면 <b>${BUNDLES.reduce((a,b)=>a+b[1].length,0)}개</b> · 전부 무료 · 가입 없음</span></div></div></div>${tabs}</div><div id="labShare"></div><div id="labBody"><div class="empty" style="padding:40px">분석 자료를 불러오는 중…</div></div>`;
   if(!VIEWS[LAB.tab]) LAB.tab='signal';
+  labShareBar();
   box.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>{ LAB.tab=b.dataset.lt; track('lab',LAB.tab); renderLab(); });
   if(location.protocol==='file:'){ $('labBody').innerHTML='<div class="card mt"><div class="empty">분석실은 사이트를 올린 뒤(https 주소)에서 열려요.</div></div>'; return; }
   const free=['value','grade','jupjup','cost','transit','supply','cmpet','unsold','income','macro','weekly','buyer','guide','demand','afford','foreign','policy','plan','landp'].includes(LAB.tab); try{ await loadBase(); const sc=$('labScope'); if(sc) sc.textContent=RJ&&RJ.R&&RJ.R['전국']?'전국':'수도권(지방 분석 자료는 모으는 중)'; }catch(e){ if(free){ try{ await VIEWS[LAB.tab](); }catch(e2){ console.error(e2); } return; } $('labBody').innerHTML=`<div class="card mt"><div class="empty">${esc(e.message)}<br><small>그동안 시장·경제지표의 입주·분양, 미분양·인구이동, 시장 지표는 바로 볼 수 있어요.</small></div></div>`; return; }
@@ -1766,6 +1767,21 @@ async grade(){
     GR_ORDER.filter(k=>LAB.gsel.includes(k)).map(k=>`<span><i style="background:${GR_COL[k]}"></i>${k}급</span>`).join(''));
 }
 });
+
+
+/* ── 분석실 화면마다 카톡·링크 공유 ── */
+function labTabInfo(k){ let e='📊', n=k, d=''; try{ if(typeof FEATS!=='undefined') for(const [,l] of FEATS) for(const f of l) if(f[0]===k){ e=f[1]; n=f[2]; d=f[3]; } }catch(_){}
+  if(n===k){ for(const [,ts] of BUNDLES) for(const [kk,t] of ts) if(kk===k) n=t.replace(/^\S+\s/,''); } return {e,n,d}; }
+function labLink(){ const k=LAB.tab; if(k==='grade'&&typeof gradeLink==='function') return gradeLink().replace('/?v=lab&','/lab?');
+  if(k==='value'&&LAB.vx!=null&&CX[LAB.vx]) return location.origin+'/vx?id='+LAB.vx; return location.origin+'/lab?t='+encodeURIComponent(k); }
+function labShareBar(){ const el=$('labShare'); if(!el) return; const {e,n,d}=labTabInfo(LAB.tab);
+  el.innerHTML=`<div class="lab-share"><div class="ls-t"><b>${e} ${esc(n)}</b>${d?`<small>${esc(d)}</small>`:''}</div><div class="ls-b"><button class="ls-kakao" id="lsKakao">📢 손품협회 부동산 정보공유</button><button class="ls-link" id="lsLink">🔗 링크 복사</button></div></div>`;
+  const cp=(t,msg)=>{ if(navigator.clipboard&&window.isSecureContext) navigator.clipboard.writeText(t).then(()=>toast(msg)).catch(()=>prompt('아래 내용을 복사하세요',t)); else prompt('아래 내용을 복사하세요',t); };
+  $('lsKakao').onclick=()=>{ const {e,n,d}=labTabInfo(LAB.tab); const link=labLink(); track('share','lab-'+LAB.tab);
+    const txt=`${e} [손품협회] ${n}${d?' — '+d:''}\n${link}\n\n📊 국토교통부 실거래가·공공데이터로 만든 무료 분석\n👆 위 링크에서 바로 보기`;
+    if(navigator.share&&matchMedia('(pointer:coarse)').matches){ navigator.share({text:txt}).catch(()=>{}); return; }
+    cp(txt,'복사했어요! 카톡 단톡방 입력창에 붙여 넣고(Ctrl+V) 보내면 아래에 링크 미리보기가 붙어요'); };
+  $('lsLink').onclick=()=>{ const {e,n}=labTabInfo(LAB.tab); track('share','lab-link-'+LAB.tab); cp(`${e} [손품협회] ${n}\n${labLink()}`,'링크를 복사했어요!'); }; }
 
 // index.html 이 먼저 화면을 열었으면 여기서 이어 그립니다
 if(typeof cur!=='undefined'){ if(cur==='lab') renderLab(); if(cur==='today') renderToday(); if(cur==='detail'&&typeof curCx!=='undefined'&&CX[curCx]) window.labDetail(CX[curCx]); }
