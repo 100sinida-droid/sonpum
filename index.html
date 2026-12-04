@@ -705,6 +705,10 @@ const CX = D.complexes.trim().split('\n').map((l,i)=>{ const c=l.split('|');
     series:c[7]?c[7].split(',').map(x=>{const [m,p]=x.split(':');return {m,p:+p}}):[],
     recent:c[8]?c[8].split(',').map(x=>{const [d,a,f,p]=x.split(':');return {d,a:+a,f:+f,p:+p}}):[],
     geo:c[9]?[+c[9],+c[10]]:null, exact:c[11]==='1', videos:[]}; });
+/* 정확한 단지 위치: 한 번 찾은 좌표는 이 기기에 기억해 둡니다 */
+function gkey(c){ return c.sido+'|'+c.loc+'|'+c.name; }
+const GXK='sp_geox1'; let GXL={}; try{ GXL=JSON.parse(localStorage.getItem(GXK)||'{}')||{}; }catch(e){}
+CX.forEach(c=>{ if(!c.exact){ const p=GXL[gkey(c)]; if(p&&p[0]){ c.geo=[p[0],p[1]]; c.exact=true; } } });
 const VIDS = []; const VMAP = {};
 D.videos.trim().split('\n').forEach(l=>{ if(!l) return; const c=l.split('|'); const cx=CX[+c[0]]; if(!cx) return;
   let v=VMAP[c[1]]; if(!v){ v=VMAP[c[1]]={id:c[1],t:c[2],ch:c[3],len:c[4],views:+c[5]||0,pub:c[6],cxs:[]}; VIDS.push(v); }
@@ -930,7 +934,8 @@ function mapJump(){ const el=$('mapJump'); if(!el||el.dataset.on) return; el.dat
     if(KMAP){ const bd=new kakao.maps.LatLngBounds(); pts.forEach(p=>bd.extend(new kakao.maps.LatLng(p[0],p[1]))); KMAP.setBounds(bd); }
     else if(MAP){ MAP.fitBounds(pts,{padding:[30,30]}); } }); }
 let KFOC=null;
-function mapFocus(c){ if(!c||!c.geo) return; track('search',c.name,'지도');
+async function mapFocus(c){ if(!c||!c.geo) return; track('search',c.name,'지도');
+  if(KMAP&&!c.exact){ const p=await geocodeCx(c); if(p) setExact(c,p); }
   if(KMAP){ const ll=new kakao.maps.LatLng(c.geo[0],c.geo[1]); KMAP.setLevel(3); KMAP.setCenter(ll);
     if(KFOC) KFOC.setMap(null); KFOC=new kakao.maps.Marker({position:ll,map:KMAP,zIndex:10});
     KIW.setContent(popupHTML(c,false)); KIW.open(KMAP,KFOC); return; }
@@ -957,7 +962,7 @@ function mapSearch(){ const box=$('mapSearch'); if(!box||box.dataset.on) return;
 function renderMap(){ mapJump(); mapSearch();
   const key=(window.KAKAO_KEY||'').trim();
   if(key&&!KTRY){ KTRY=true; $('map').innerHTML='<div class="empty">카카오 지도를 불러오는 중…</div>';
-    const sc=document.createElement('script'); sc.src='https://dapi.kakao.com/v2/maps/sdk.js?appkey='+encodeURIComponent(key)+'&autoload=false&libraries=clusterer';
+    const sc=document.createElement('script'); sc.src='https://dapi.kakao.com/v2/maps/sdk.js?appkey='+encodeURIComponent(key)+'&autoload=false&libraries=clusterer,services';
     sc.onload=()=>{ try{ kakao.maps.load(()=>{ initKakao(); drawKakao(); }); }catch(e){ kakaoFail(); } };
     sc.onerror=kakaoFail; document.head.appendChild(sc); return; }
   if(KMAP){ setTimeout(()=>{ KMAP.relayout(); drawKakao(); },60); return; }
@@ -985,8 +990,30 @@ function drawKakao(){ if(!KMAP) return; KCL.clear();
   const ms=CX.filter(c=>c.geo).map(c=>{ const big=stamped(c.id)||field(c.id); const g=GRD[c.id]; const m=new kakao.maps.Marker({position:new kakao.maps.LatLng(c.geo[0],c.geo[1]),image:g?gImg(g.gr):kImg(dotColor(c),big?8:c.videos.length?6:5),title:g?`${c.name} · ${g.gr}급 ${g.score}점`:c.name,clickable:true});
     KMK[c.id]=m; kakao.maps.event.addListener(m,'click',()=>{ KIW.setContent(popupHTML(c,false)); KIW.open(KMAP,m); }); return m; });
   KCL.addMarkers(ms);
-  if(!KMAP.__gIdle){ KMAP.__gIdle=1; kakao.maps.event.addListener(KMAP,'idle',gradeVisible); }
-  gradeVisible(); }
+  if(!KMAP.__gIdle){ KMAP.__gIdle=1; kakao.maps.event.addListener(KMAP,'idle',()=>{ gradeVisible(); fixGeo(); }); }
+  gradeVisible(); fixGeo(); }
+/* 동 위치로만 찍혀 있던 단지는, 지도를 확대해 보이는 만큼 카카오 주소 검색으로 실제 위치를 찾아 옮깁니다 */
+function geocodeCx(c){ return new Promise(res=>{ try{ if(!window.kakao||!kakao.maps.services) return res(null);
+  const S=kakao.maps.services, sg=(c.loc||'').split(' ').slice(0,-1).join(' ');
+  const near=(la,ln)=>Math.abs(la-c.geo[0])<0.04&&Math.abs(ln-c.geo[1])<0.05, fx=v=>Math.round(v*1e5)/1e5;
+  const kw=()=>new S.Places().keywordSearch(`${sg} ${c.name.replace(/\s*\d+동$/,'')}`,(r,st)=>{
+    const h=st===S.Status.OK&&r.find(x=>near(+x.y,+x.x)&&/아파트|주거|오피스텔/.test(x.category_name||''));
+    res(h?[fx(+h.y),fx(+h.x)]:null); });
+  if(!c.road) return kw();
+  new S.Geocoder().addressSearch(`${c.sido} ${sg} ${c.road}`,(r,st)=>{
+    if(st===S.Status.OK&&r[0]&&near(+r[0].y,+r[0].x)) return res([fx(+r[0].y),fx(+r[0].x)]); kw(); });
+  }catch(e){ res(null); } }); }
+function setExact(c,p){ c.geo=p; c.exact=true; GXL[gkey(c)]=p;
+  const m=KMK[c.id]; if(m) m.setPosition(new kakao.maps.LatLng(p[0],p[1])); }
+let GXBUSY=false, GXSAVE=0;
+async function fixGeo(){ if(!KMAP||GXBUSY||!window.kakao||!kakao.maps.services||KMAP.getLevel()>5) return;
+  const b=KMAP.getBounds(), sw=b.getSouthWest(), ne=b.getNorthEast(), pd=0.01;
+  const vis=CX.filter(c=>c.geo&&!c.exact&&!c.gxTry&&c.geo[0]>sw.getLat()-pd&&c.geo[0]<ne.getLat()+pd&&c.geo[1]>sw.getLng()-pd&&c.geo[1]<ne.getLng()+pd).slice(0,80);
+  if(!vis.length) return; GXBUSY=true;
+  try{ await Promise.all(vis.map(c=>geocodeCx(c).then(p=>{ c.gxTry=1; if(p) setExact(c,p); })));
+    if(KCL&&KCL.redraw) KCL.redraw();
+    clearTimeout(GXSAVE); GXSAVE=setTimeout(()=>{ try{ localStorage.setItem(GXK,JSON.stringify(GXL)); }catch(e){} },500); }catch(e){}
+  GXBUSY=false; if(vis.length>=80) setTimeout(fixGeo,100); }
 let GBUSY=false;
 async function gradeVisible(){ if(!KMAP||GBUSY||typeof window.vxGrades!=='function') return; if(KMAP.getLevel()>5) return;
   const b=KMAP.getBounds(); const vis=CX.filter(c=>c.geo&&!GRD[c.id]&&b.contain(new kakao.maps.LatLng(c.geo[0],c.geo[1]))).slice(0,400); if(!vis.length) return;
