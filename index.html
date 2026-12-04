@@ -580,6 +580,7 @@ textarea.memo{width:100%;background:var(--panel2);border:1px solid var(--line);c
 
     <section class="view" id="v-map">
       <div class="legend"><span><i style="background:#8b7cf0"></i>영상 있는 단지</span><span><i style="background:#7a7a8c"></i>실거래만 있는 단지</span><span><i style="background:#ff4d5e"></i>랜선 임장 완료</span><span><i style="background:#3ddc97"></i>현장 임장 인증</span></div>
+      <div class="legend" id="gradeLg" style="display:none;margin-top:-4px"><b style="font-size:12.5px;margin-right:4px">가치 등급</b><span><i style="background:#b3243a"></i>S급</span><span><i style="background:#e8364a"></i>A급</span><span><i style="background:#ff8a65"></i>B급</span><span><i style="background:#9aa1ad"></i>C급</span><span><i style="background:#2f6fd6"></i>D급</span><small style="color:var(--sub)">· 지도를 확대하면 단지 점에 등급이 표시돼요</small></div>
       <div class="msq" id="mapSearch"><span class="msq-ic">🔍</span><input id="mapQ" placeholder="아파트 이름으로 지도에서 찾기 (예: 잠실엘스, 송도 더샵)" autocomplete="off"><button id="mapQx" class="msq-x" title="지우기">✕</button><div class="msq-dd" id="mapDD"></div></div>
       <div class="chips" id="mapJump" style="margin:0 0 10px"></div>
       <div id="map"></div>
@@ -919,8 +920,8 @@ function renderHome(){
 }
 
 let MAP=null, LAYER=null, KMAP=null, KCL=null, KIW=null, KTRY=false;
-function popupHTML(c,dark){ const sub=dark?'#9a9aab':'#666', link=dark?'#ff8a95':'#e8364a';
-  return `<div style="padding:10px 12px;min-width:190px;font-family:Pretendard,sans-serif;line-height:1.5"><b style="font-size:14px">${esc(c.name)}</b><br><span style="color:${sub};font-size:12px">${esc(c.loc)} · ${c.built}년 · 영상 ${c.videos.length}편</span><br>${c.series.length?`<span style="font-size:12.5px">${c.band}㎡ 최근 중위 <b>${fmt(c.series[c.series.length-1].p)}</b></span><br>`:''}<a href="#" data-cx="${c.id}" style="color:${link};font-weight:700;font-size:13px">단지 정보·가치 리포트 보기 ›</a></div>`; }
+function popupHTML(c,dark){ const sub=dark?'#9a9aab':'#666', link=dark?'#ff8a95':'#e8364a'; const g=(typeof GRD!=='undefined')&&GRD[c.id];
+  return `<div style="padding:10px 12px;min-width:190px;font-family:Pretendard,sans-serif;line-height:1.5"><b style="font-size:14px">${esc(c.name)}</b>${g?` <span style="background:${GCOL[g.gr]};color:#fff;border-radius:6px;padding:1px 6px;font-size:12px;font-weight:800">${g.gr}급 ${g.score}점</span>`:''}<br><span style="color:${sub};font-size:12px">${esc(c.loc)} · ${c.built}년 · 영상 ${c.videos.length}편</span><br>${c.series.length?`<span style="font-size:12.5px">${c.band}㎡ 최근 중위 <b>${fmt(c.series[c.series.length-1].p)}</b></span><br>`:''}<a href="#" data-cx="${c.id}" style="color:${link};font-weight:700;font-size:13px">단지 정보·가치 리포트 보기 ›</a></div>`; }
 function dotColor(c){ return field(c.id)?'#3ddc97':stamped(c.id)?'#ff4d5e':c.videos.length?'#8b7cf0':'#7a7a8c'; }
 function mapJump(){ const el=$('mapJump'); if(!el||el.dataset.on) return; el.dataset.on=1;
   el.innerHTML=['전체',...SIDOS].map(x=>`<button class="chip" data-j="${x}">${x}</button>`).join('');
@@ -975,10 +976,23 @@ function initKakao(){ $('map').innerHTML='';
   KCL=new kakao.maps.MarkerClusterer({map:KMAP,averageCenter:true,minLevel:6,gridSize:70,disableClickZoom:false,
     styles:[{width:'38px',height:'38px',background:'rgba(255,77,94,.85)',borderRadius:'50%',color:'#fff',textAlign:'center',fontWeight:'800',lineHeight:'38px',fontSize:'12px',border:'2px solid #fff'}]});
   KIW=new kakao.maps.InfoWindow({removable:true}); }
+const KMK={}, GRD={};
+const GCOL={S:'#b3243a',A:'#e8364a',B:'#ff8a65',C:'#9aa1ad',D:'#2f6fd6'};
+function gImg(g){ const k='g'+g; if(KIMG[k]) return KIMG[k]; const d=26;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${d}" height="${d}"><circle cx="13" cy="13" r="11.5" fill="${GCOL[g]}" stroke="#fff" stroke-width="2"/><text x="13" y="17.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="900" fill="#fff">${g}</text></svg>`;
+  return KIMG[k]=new kakao.maps.MarkerImage('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg),new kakao.maps.Size(d,d),{offset:new kakao.maps.Point(13,13)}); }
 function drawKakao(){ if(!KMAP) return; KCL.clear();
-  const ms=CX.filter(c=>c.geo).map(c=>{ const big=stamped(c.id)||field(c.id); const m=new kakao.maps.Marker({position:new kakao.maps.LatLng(c.geo[0],c.geo[1]),image:kImg(dotColor(c),big?8:c.videos.length?6:5),title:c.name,clickable:true});
-    kakao.maps.event.addListener(m,'click',()=>{ KIW.setContent(popupHTML(c,false)); KIW.open(KMAP,m); }); return m; });
-  KCL.addMarkers(ms); }
+  const ms=CX.filter(c=>c.geo).map(c=>{ const big=stamped(c.id)||field(c.id); const g=GRD[c.id]; const m=new kakao.maps.Marker({position:new kakao.maps.LatLng(c.geo[0],c.geo[1]),image:g?gImg(g.gr):kImg(dotColor(c),big?8:c.videos.length?6:5),title:g?`${c.name} · ${g.gr}급 ${g.score}점`:c.name,clickable:true});
+    KMK[c.id]=m; kakao.maps.event.addListener(m,'click',()=>{ KIW.setContent(popupHTML(c,false)); KIW.open(KMAP,m); }); return m; });
+  KCL.addMarkers(ms);
+  if(!KMAP.__gIdle){ KMAP.__gIdle=1; kakao.maps.event.addListener(KMAP,'idle',gradeVisible); }
+  gradeVisible(); }
+let GBUSY=false;
+async function gradeVisible(){ if(!KMAP||GBUSY||typeof window.vxGrades!=='function') return; if(KMAP.getLevel()>5) return;
+  const b=KMAP.getBounds(); const vis=CX.filter(c=>c.geo&&!GRD[c.id]&&b.contain(new kakao.maps.LatLng(c.geo[0],c.geo[1]))).slice(0,400); if(!vis.length) return;
+  GBUSY=true; try{ const r=await window.vxGrades(vis);
+    Object.entries(r).forEach(([id,g])=>{ GRD[id]=g; const m=KMK[id]; if(m){ m.setImage(gImg(g.gr)); m.setTitle(`${CX[id]?CX[id].name:''} · ${g.gr}급 ${g.score}점`); } });
+    const lg=$('gradeLg'); if(lg) lg.style.display=''; GBUSY=false; if(Object.keys(r).length) setTimeout(gradeVisible,80); return; }catch(e){} GBUSY=false; }
 function renderLeaflet(){
   if(typeof L==='undefined'){ $('map').innerHTML='<div class="empty">지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</div>'; return; }
   let first=false;
