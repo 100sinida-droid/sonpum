@@ -1219,7 +1219,7 @@ window.labDetail=async function(c){
   const el=$('labLong'); if(!el||location.protocol==='file:') return;
   try{ await loadBase(); const sc=$('labScope'); if(sc) sc.textContent=RJ&&RJ.R&&RJ.R['전국']?'전국':'수도권(지방 분석 자료는 모으는 중)'; }catch(e){ el.innerHTML=''; return; }
   const d=(await loadCx(regOf(c)))[c.id], s=sum(c); if(!$('labLong')) return;
-  if(!d||!d.s.length){ el.innerHTML=''; return; }
+  if(!d||!d.s.length){ el.innerHTML='<div id="vxInline" class="mt"></div>'; try{ await vxReport(c,$('vxInline'),true); }catch(e){ el.innerHTML=''; } return; }
   el.innerHTML=`<div class="card mt vx-cta" id="vxGo"><div><b>🏷️ 이 단지, 살 만한 가치가 있을까?</b><small>아래에 입지·적정가·상승력·전세·동네 환경 가치 리포트가 있어요</small></div><span>리포트로 내려가기 ↓</span></div><div class="card mt"><div class="sec-title"><span class="bar"></span>2015년부터 시세 흐름 <span style="color:var(--sub);font-size:13px;font-weight:600">${c.band}㎡ 대표 면적</span><span class="more" id="toCmp">비교에 담기 ›</span></div>
     ${s?`<div class="lab-kpis"><div><span class="label">역대 최고 (월 중위)</span><b>${fmtS(s.peak)}</b><small>${ymL(s.peakYm)}</small></div><div><span class="label">최근 6개월</span><b>${fmtS(s.last)}</b><small>${s.drop!=null?'고점 대비 '+pct(s.drop):''}</small></div><div><span class="label">전세가율</span><b>${s.jr?Math.round(s.jr*100)+'%':'-'}</b><small>${s.jr?'전세 약 '+fmtS(s.last*s.jr):''}</small></div><div><span class="label">평당 (최근 1년)</span><b>${s.ppa?py(s.ppa).toLocaleString()+'만':'-'}</b></div></div>`:''}
     ${lines([{name:'매매 중위가',pts:d.s},...(d.j&&d.j.length?[{name:'전세 중위 보증금',pts:d.j,color:'#3ddc97'}]:[])],{xl:ymL,fmt:fmtS,legend:true})}</div>`;
@@ -1540,6 +1540,8 @@ const TRANSIT=[
  {n:'경기남부광역철도',route:'잠실종합운동장 ~ 수서 ~ 판교 ~ 용인 수지 ~ 수원 광교 ~ 화성 봉담 (50.7㎞)',st:'wait',now:'성남·용인·수원·화성시가 제5차 국가철도망 계획 반영을 요구 중 (사전 경제성 1.20)',open:'미정 (국가계획 반영 전)',sido:['서울','경기'],areas:['경기 성남시','경기 용인시','경기 수원시','경기 화성시'],src:'https://pressian.com/pages/articles/2026100117550803799',srcN:'프레시안 (2026.10)'},
 ];
 
+function sumV(c){ const s=sum(c); if(s&&s.last&&s.ppa) return s; const se=(c.series||[]).slice(-6).map(x=>x.p).filter(v=>v>0).sort((a,b)=>a-b); if(!se.length||!c.band) return null;
+  const last=se[Math.floor(se.length/2)]; return {peak:null,peakYm:null,last,lastYm:null,jr:null,ppa:last/c.band,drop:null,lite:true}; }
 /* ─────────── 🏷️ 단지 가치 리포트: 사고 싶은 아파트 한 곳을 한 페이지로 ─────────── */
 const kmDist=(a,b)=>{ const R=6371, t=x=>x*Math.PI/180; const dLa=t(b[0]-a[0]), dLo=t(b[1]-a[1]); const h=Math.sin(dLa/2)**2+Math.cos(t(a[0]))*Math.cos(t(b[0]))*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(h)); };
 const pctRank=(arr,v)=>arr.length?arr.filter(x=>x<=v).length/arr.length*100:null;
@@ -1555,12 +1557,12 @@ function bindVxPicker(){ const q=$('vxQ'), dd=$('vxDD'); if(!q) return; let hits
   q.addEventListener('keydown',e=>{ if(e.key==='Enter'&&hits[0]){ LAB.vx=hits[0].id; renderLab(); } }); }
 
 async function vxReport(c,box,inline){
-  const X=await loadExtra(); const k=regOf(c); const s=sum(c);
+  const X=await loadExtra(); const k=regOf(c); const s=sumV(c);
   const d=((await loadCx(k))||{})[c.id]||null;
   if(!s||!s.last){ box.innerHTML=inline?'':card('🏷️ 단지 가치 리포트',vxPicker(c)+'<div class="empty">이 단지는 최근 거래가 적어 가치를 계산하기 어려워요. 다른 단지를 골라 보세요.</div>',''); if(!inline) bindVxPicker(); return; }
   const Y=new Date().getFullYear(), age=Y-c.built;
   // ── 비교 집단
-  const withS=x=>({c:x,s:sum(x)});
+  const withS=x=>({c:x,s:sumV(x)});
   const sidoL=CX.filter(x=>x.sido===c.sido).map(withS).filter(x=>x.s&&x.s.ppa);
   const regL=CX.filter(x=>regOf(x)===k).map(withS).filter(x=>x.s&&x.s.ppa);
   const pSido=pctRank(sidoL.map(x=>x.s.ppa),s.ppa), regRank=regL.filter(x=>x.s.ppa>s.ppa).length+1;
@@ -1621,7 +1623,7 @@ async function vxReport(c,box,inline){
     <div class="vx-head"><div class="vx-grade" style="border-color:${gc};color:${gc}"><b>${gr}</b><span>${score}점</span></div>
       <div><h3 style="margin:0;font-size:22px">${esc(c.name)}</h3><div style="color:var(--sub);margin-top:4px">${c.sido} ${esc(c.loc)} · ${c.built}년 준공(${age}년 차) · 대표 ${c.band}㎡ · 거래 ${c.cnt.toLocaleString()}건</div>
       <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${inline?'':`<button class="chip on" data-cx="${c.id}">실거래·영상 상세 ›</button>`}<button class="chip" data-golab="region" data-reg="${esc(k)}">${esc(k)} 지역분석 ›</button><button class="chip" data-golab="signal" data-reg="${esc(k)}">동네 신호등 ›</button><button class="chip" id="vxShare">🔗 리포트 공유</button></div></div></div>
-    <div class="lab-kpis mt">${kv('최근 6개월 중위가',fmtS(s.last),`평당 ${py(s.ppa).toLocaleString()}만 원`)}${kv('역대 최고',fmtS(s.peak),`${ymL(String(s.peakYm))} · 고점 대비 ${s.drop!=null?pct(s.drop):'-'}`)}${kv('추정 적정가',fair?fmtS(fair):'-',prem!=null?`비슷한 단지보다 ${prem>=0?'+':''}${prem.toFixed(1)}% ${prem>3?'(비싼 편)':prem<-3?'(싼 편)':'(비슷)'}`:'비교 단지 부족')}${kv('전세가율·갭',jr!=null?jr.toFixed(0)+'%':'-',jr!=null?'갭 약 '+fmtS(s.last*(1-s.jr)):'')}</div>
+    <div class="lab-kpis mt">${kv(s.lite?'최근 1년 중위가':'최근 6개월 중위가',fmtS(s.last),`평당 ${py(s.ppa).toLocaleString()}만 원`)}${kv('역대 최고',s.peak?fmtS(s.peak):'-',s.peak?`${ymL(String(s.peakYm))} · 고점 대비 ${s.drop!=null?pct(s.drop):'-'}`:'2015년 시세 자료 준비 중')}${kv('추정 적정가',fair?fmtS(fair):'-',prem!=null?`비슷한 단지보다 ${prem>=0?'+':''}${prem.toFixed(1)}% ${prem>3?'(비싼 편)':prem<-3?'(싼 편)':'(비슷)'}`:'비교 단지 부족')}${kv('전세가율·갭',jr!=null?jr.toFixed(0)+'%':'-',jr!=null?'갭 약 '+fmtS(s.last*(1-s.jr)):'')}</div>
     <div class="lab-2 mt"><div><span class="label">가치 점수 7가지</span>${F.map(x=>`<div style="margin:9px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><b>${x.k}</b><span style="color:${gradeOf(x.v)[1]};font-weight:800">${Math.round(x.v)}점</span></div>${bar(x.v,gradeOf(x.v)[1])}<small style="color:var(--sub)">${x.why}</small></div>`).join('')}</div>
       <div><span class="label">👍 이 단지의 강점</span><ul class="vx-ul">${good.map(t=>`<li>${esc(t)}</li>`).join('')||'<li>눈에 띄는 강점 신호가 아직 없어요.</li>'}</ul>
         <span class="label" style="display:block;margin-top:12px">⚠️ 사기 전에 확인할 점</span><ul class="vx-ul warn">${warn.map(t=>`<li>${esc(t)}</li>`).join('')||'<li>큰 주의 신호는 없어요.</li>'}</ul></div></div>
@@ -1661,10 +1663,10 @@ async value(){
 /* 지도용: 단지마다 가치 등급 (리포트와 같은 공식) */
 const VXC={}, VXS={}, VXR={}, VXSIG={};
 function vxCalc(c,d,X){
-  if(VXC[c.id]) return VXC[c.id]; const s=sum(c); if(!s||!s.last||!s.ppa) return null;
+  if(VXC[c.id]) return VXC[c.id]; const s=sumV(c); if(!s||!s.last||!s.ppa) return null;
   const k=regOf(c), Y=new Date().getFullYear(), age=Y-c.built;
-  if(!VXS[c.sido]) VXS[c.sido]=CX.filter(x=>x.sido===c.sido).map(x=>sum(x)).filter(t=>t&&t.ppa).map(t=>t.ppa);
-  if(!VXR[k]){ const L=CX.filter(x=>regOf(x)===k).map(x=>({x,t:sum(x)})).filter(o=>o.t&&o.t.ppa); VXR[k]={ppa:L.map(o=>o.t.ppa),cnt:L.map(o=>o.x.cnt)}; }
+  if(!VXS[c.sido]) VXS[c.sido]=CX.filter(x=>x.sido===c.sido).map(x=>sumV(x)).filter(t=>t&&t.ppa).map(t=>t.ppa);
+  if(!VXR[k]){ const L=CX.filter(x=>regOf(x)===k).map(x=>({x,t:sumV(x)})).filter(o=>o.t&&o.t.ppa); VXR[k]={ppa:L.map(o=>o.t.ppa),cnt:L.map(o=>o.x.cnt)}; }
   const sp=VXS[c.sido], R=VXR[k];
   const pSido=pctRank(sp,s.ppa), regRank=R.ppa.filter(v=>v>s.ppa).length+1, pCnt=pctRank(R.cnt,c.cnt);
   const ser=d&&d.s||[]; const c36=ser.length>=37&&ser[ser.length-37][1]?(ser[ser.length-1][1]/ser[ser.length-37][1]-1)*100:null; const r36=idxChg(k,36);
