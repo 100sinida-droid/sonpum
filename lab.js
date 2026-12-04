@@ -13,7 +13,7 @@ const BUNDLES=[
   ['① 집값 전망',[['signal','🚦 집값 신호등'],['flow','흐름 4분면'],['forecast','거래량 예측'],['demand','수급·전망'],['index','가격지수'],['weekly','주간 증감·랭킹'],['report','주간 시황'],['board','전국 현황판']]],
   ['② 청약·줍줍',[['jupjup','🎯 줍줍·무순위'],['cmpet','청약 경쟁률'],['supply','입주·분양'],['unsold','미분양·인구이동']]],
   ['③ 정책·세금',[['policy','정책·규제지역'],['cost','🧾 취득세·복비 계산'],['landp','토지거래허가'],['afford','구입부담·대출'],['macro','경제지표']]],
-  ['④ 실거래·신고가',[['value','🏷️ 단지 가치 리포트'],['newhigh','🏆 신고가 단지'],['peak','최고가 대비'],['volume','거래량 증감'],['buyer','외지인 거래'],['season','거래 성수기']]],
+  ['④ 실거래·신고가',[['value','🏷️ 단지 가치 리포트'],['grade','🅰️ 등급별 아파트'],['newhigh','🏆 신고가 단지'],['peak','최고가 대비'],['volume','거래량 증감'],['buyer','외지인 거래'],['season','거래 성수기']]],
   ['⑤ 동네·입지·교통',[['transit','🚆 교통 호재 현황'],['region','지역분석'],['dong','읍·면·동 분석'],['dmap','데이터맵'],['plan','도시기본계획'],['leader','대장 아파트'],['tier','급지표'],['pop','인구·대장시세'],['income','소득'],['foreign','외국인 주민']]],
   ['⑥ 전세·내집마련',[['buy','🔑 내 돈으로 살 수 있는 집'],['jr','전세가율'],['gap','갭 작은 단지'],['jtrend','매매·전세 추이']]],
   ['⑦ 재건축·연식',[['rebuild','🏗️ 재건축 나이 단지'],['agesize','연식·평형 흐름'],['band','세부흐름분석']]],
@@ -25,7 +25,9 @@ const pct=v=>(v>=0?'+':'')+v.toFixed(1)+'%';
 const py=v=>Math.round(v*3.3058);              // ㎡당 만원 → 평당 만원
 const slug=k=>k.replace(/ /g,'-');
 const guOf=c=>c.loc.split(' ').filter(w=>/[시군구]$/.test(w)&&!/\d가$/.test(w)).join(' ');
-const regOf=c=>c.sido+' '+guOf(c);
+const regOf=c=>c.__rg||(c.__rg=c.sido+' '+guOf(c));
+let REGIX=null; // 지역별 단지 목록 (한 번만 만들어 둡니다)
+function cxOfReg(k){ if(!REGIX){ REGIX={}; CX.forEach(c=>{ if(!c) return; const r=regOf(c); (REGIX[r]=REGIX[r]||[]).push(c); }); } return REGIX[k]||[]; }
 const ymL=m=>(m.length===4?'20'+m.slice(0,2)+'.'+m.slice(2):m.slice(0,4)+'.'+m.slice(4));
 
 async function gzJSON(u){ // 압축본(.gz)이 있으면 그걸 받아 브라우저에서 풉니다 (처음 접속 때 받는 양이 5~8배 줄어요)
@@ -185,7 +187,7 @@ window.renderLab=async function(){
   if(!VIEWS[LAB.tab]) LAB.tab='signal';
   box.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>{ LAB.tab=b.dataset.lt; track('lab',LAB.tab); renderLab(); });
   if(location.protocol==='file:'){ $('labBody').innerHTML='<div class="card mt"><div class="empty">분석실은 사이트를 올린 뒤(https 주소)에서 열려요.</div></div>'; return; }
-  const free=['value','jupjup','cost','transit','supply','cmpet','unsold','income','macro','weekly','buyer','guide','demand','afford','foreign','policy','plan','landp'].includes(LAB.tab); try{ await loadBase(); const sc=$('labScope'); if(sc) sc.textContent=RJ&&RJ.R&&RJ.R['전국']?'전국':'수도권(지방 분석 자료는 모으는 중)'; }catch(e){ if(free){ try{ await VIEWS[LAB.tab](); }catch(e2){ console.error(e2); } return; } $('labBody').innerHTML=`<div class="card mt"><div class="empty">${esc(e.message)}<br><small>그동안 시장·경제지표의 입주·분양, 미분양·인구이동, 시장 지표는 바로 볼 수 있어요.</small></div></div>`; return; }
+  const free=['value','grade','jupjup','cost','transit','supply','cmpet','unsold','income','macro','weekly','buyer','guide','demand','afford','foreign','policy','plan','landp'].includes(LAB.tab); try{ await loadBase(); const sc=$('labScope'); if(sc) sc.textContent=RJ&&RJ.R&&RJ.R['전국']?'전국':'수도권(지방 분석 자료는 모으는 중)'; }catch(e){ if(free){ try{ await VIEWS[LAB.tab](); }catch(e2){ console.error(e2); } return; } $('labBody').innerHTML=`<div class="card mt"><div class="empty">${esc(e.message)}<br><small>그동안 시장·경제지표의 입주·분양, 미분양·인구이동, 시장 지표는 바로 볼 수 있어요.</small></div></div>`; return; }
   $('labUp').textContent='· 자료 기준 '+RJ.updated;
   try{ await (VIEWS[LAB.tab]||VIEWS.peak)(); }catch(e){ console.error(e); $('labBody').innerHTML=`<div class="card mt"><div class="empty">화면을 그리다 문제가 생겼어요: ${esc(e.message)}</div></div>`; }
 };
@@ -1352,7 +1354,7 @@ function signalOf(k,X){
   if(c12!=null) S.push({k:'1년 가격',v:pct(c12),s:c12>2?1:c12<-2?-1:0,why:c12>2?'1년 전보다 올라 있음':c12<-2?'1년 전보다 낮음':'1년 전과 비슷'});
   const a=n.slice(L-4,L-1).reduce((x,y)=>x+y,0), b=n.slice(L-16,L-13).reduce((x,y)=>x+y,0);
   if(b>=10){ const r=(a/b-1)*100; S.push({k:'거래량 (1년 전 같은 때 대비)',v:pct(r),s:r>15?1:r<-15?-1:0,why:r>15?'사려는 사람이 늘었음':r<-15?'거래가 식었음':'거래량 비슷'}); }
-  const cs=CX.filter(c=>k.includes(' ')?regOf(c)===k:topMatch(c.sido,k)).map(sum).filter(s=>s&&s.drop!=null&&s.lastYm);
+  const cs=(k.includes(' ')?cxOfReg(k):CX.filter(c=>topMatch(c.sido,k))).map(sum).filter(s=>s&&s.drop!=null&&s.lastYm);
   if(cs.length>=5){ const rec=ymBack(6); const hi=cs.filter(s=>s.drop>=-1&&ym6(s.lastYm)>=rec).length/cs.length*100; S.push({k:'신고가 수준 단지 비중',v:hi.toFixed(0)+'%',s:hi>=20?1:hi<5?-1:0,why:hi>=20?'최고가를 다시 쓰는 단지가 많음':hi<5?'최고가 근처 단지가 드묾':'일부 단지만 최고가 근처'}); }
   if(R.ji&&R.ji.length>4){ const j=R.ji, jl=j.length, jc=j[jl-4]?(j[jl-1]/j[jl-4]-1)*100:null; if(jc!=null) S.push({k:'전세 3개월',v:pct(jc),s:jc>0.7?1:jc<-0.7?-1:0,why:jc>0.7?'전세가 올라 매매를 받쳐 줌':jc<-0.7?'전세가 내려 매매에 부담':'전세 보합'}); }
   if(X&&X.sp){ const mv=supplyOf(X,k).mv; const now=ymBack(0); const ks=Object.keys(mv);
@@ -1666,7 +1668,7 @@ function vxCalc(c,d,X){
   if(VXC[c.id]) return VXC[c.id]; const s=sumV(c); if(!s||!s.last||!s.ppa) return null;
   const k=regOf(c), Y=new Date().getFullYear(), age=Y-c.built;
   if(!VXS[c.sido]) VXS[c.sido]=CX.filter(x=>x.sido===c.sido).map(x=>sumV(x)).filter(t=>t&&t.ppa).map(t=>t.ppa);
-  if(!VXR[k]){ const L=CX.filter(x=>regOf(x)===k).map(x=>({x,t:sumV(x)})).filter(o=>o.t&&o.t.ppa); VXR[k]={ppa:L.map(o=>o.t.ppa),cnt:L.map(o=>o.x.cnt)}; }
+  if(!VXR[k]){ const L=cxOfReg(k).map(x=>({x,t:sumV(x)})).filter(o=>o.t&&o.t.ppa); VXR[k]={ppa:L.map(o=>o.t.ppa),cnt:L.map(o=>o.x.cnt)}; }
   const sp=VXS[c.sido], R=VXR[k];
   const pSido=pctRank(sp,s.ppa), regRank=R.ppa.filter(v=>v>s.ppa).length+1, pCnt=pctRank(R.cnt,c.cnt);
   const ser=d&&d.s||[]; const c36=ser.length>=37&&ser[ser.length-37][1]?(ser[ser.length-1][1]/ser[ser.length-37][1]-1)*100:null; const r36=idxChg(k,36);
@@ -1686,6 +1688,74 @@ window.vxGrades=async function(list){
   for(const [k,cs] of Object.entries(by)){ const D=(await loadCx(k))||{}; cs.forEach(c=>{ const r=vxCalc(c,D[c.id],X); if(r) out[c.id]=r; }); }
   return out;
 };
+
+
+/* ── 등급별 아파트: 전국·지역 단지를 가치 점수와 등급으로 한눈에 ── */
+let GALL=null, GQ=undefined;
+async function gradeFile(){ if(GQ!==undefined) return GQ;
+  try{ const g=await getJSON('/hist/grades.json'); if(g&&Array.isArray(g.s)&&g.n<=CX.length){ const o={};
+      g.s.forEach((v,i)=>{ if(v>0&&CX[i]){ const [gr,gc]=gradeOf(v); o[i]={score:v,gr,gc}; } }); return GQ=o; } }catch(e){}
+  return GQ=null; }
+window.vxQuick=gradeFile;
+window.vxAll=async function(prog){ if(GALL) return GALL;
+  const f=await gradeFile(); if(f&&Object.keys(f).length>CX.length*0.5) return GALL=f;
+  await loadBase(); const X=await loadExtra(); const regs=[...new Set(CX.filter(Boolean).map(regOf))]; const o={}; let i=0;
+  for(const k of regs){ const D=(await loadCx(k))||{}; cxOfReg(k).forEach(c=>{ const r=vxCalc(c,D[c.id],X); if(r) o[c.id]=r; });
+    i++; if(prog) prog(i,regs.length); await new Promise(r=>setTimeout(r,0)); }
+  return GALL=o; };
+const GR_ORDER=['S','A','B','C','D'], GR_COL={S:'#b3243a',A:'#e8364a',B:'#ff8a65',C:'#9aa1ad',D:'#2f6fd6'};
+const GR_RANGE={S:'85점 이상',A:'72~84점',B:'58~71점',C:'45~57점',D:'44점 이하'};
+const GBANDS=[['','전체 점수'],['90','90점 이상'],['80','80점대'],['70','70점대'],['60','60점대'],['50','50점대'],['40','40점대'],['0','40점 미만']];
+function gradeInit(){ if(LAB.gInit) return; LAB.gInit=1;
+  try{ const P=new URLSearchParams(location.search);
+    const g=(P.get('g')||'').toUpperCase().split('').filter(x=>GR_ORDER.includes(x)); if(g.length) LAB.gsel=g;
+    const b=P.get('b'); if(b!=null&&GBANDS.some(x=>x[0]===b)) LAB.gband=b;
+    const sd=P.get('s'); if(sd&&(SIDO_ORDER.includes(sd)||['전체','수도권','지방'].includes(sd))){ LAB.sido=sd; const gu=P.get('gu'); if(gu) LAB.gu=gu; } }catch(e){} }
+function inBand(v){ const b=LAB.gband; if(b===''||b==null) return true; const n=+b; return n===0?v<40:n===90?v>=90:v>=n&&v<n+10; }
+function gradeLink(){ const q=new URLSearchParams({v:'lab',t:'grade'}); if(LAB.gsel&&LAB.gsel.length&&LAB.gsel.length<5) q.set('g',LAB.gsel.join('')); if(LAB.gband) q.set('b',LAB.gband);
+  if(LAB.sido&&LAB.sido!=='전체') q.set('s',LAB.sido); if(LAB.gu) q.set('gu',LAB.gu); return 'https://sonpum.pages.dev/?'+q.toString(); }
+Object.assign(VIEWS,{
+async grade(){
+  gradeInit(); if(window.__GSEL!==undefined){ LAB.gsel=window.__GSEL?[window.__GSEL]:GR_ORDER.slice(); LAB.gband=''; LAB.gn=100; LAB.gq=''; window.__GSEL=undefined; } LAB.dong=''; LAB.gsel=LAB.gsel||['S','A']; if(LAB.gband==null) LAB.gband=''; LAB.gsort=LAB.gsort||'hi'; LAB.gn=LAB.gn||100;
+  if(!GALL){ $('labBody').innerHTML=card('🅰️ 등급별 아파트',`<div class="empty" id="gProg">전국 단지 점수를 불러오는 중이에요…</div>`); }
+  const G=await window.vxAll((i,n)=>{ const e=$('gProg'); if(e) e.innerHTML=`전국 단지 점수를 계산하는 중이에요… <b>${i}</b> / ${n} 지역<div style="height:6px;background:var(--panel2);border-radius:4px;margin-top:8px"><div style="height:6px;width:${Math.round(i/n*100)}%;background:var(--accent);border-radius:4px"></div></div>`; });
+  const scope=CX.filter(c=>c&&inC(c)&&G[c.id]).map(c=>({c,g:G[c.id],s:sumV(c)}));
+  const cnt={}; GR_ORDER.forEach(k=>cnt[k]=0); scope.forEach(x=>cnt[x.g.gr]++);
+  const q=(LAB.gq||'').replace(/\s/g,'').toLowerCase();
+  let list=scope.filter(x=>LAB.gsel.includes(x.g.gr)&&inBand(x.g.score)&&(!q||x.c.name.replace(/\s/g,'').toLowerCase().includes(q)));
+  const Y=new Date().getFullYear();
+  const srt={hi:(a,b)=>b.g.score-a.g.score||(b.s&&b.s.last||0)-(a.s&&a.s.last||0),lo:(a,b)=>a.g.score-b.g.score,price:(a,b)=>(b.s&&b.s.last||0)-(a.s&&a.s.last||0),cheap:(a,b)=>(a.s&&a.s.last||1e9)-(b.s&&b.s.last||1e9),cnt:(a,b)=>b.c.cnt-a.c.cnt||b.g.score-a.g.score,new:(a,b)=>b.c.built-a.c.built||b.g.score-a.g.score}[LAB.gsort]||((a,b)=>b.g.score-a.g.score);
+  list.sort(srt);
+  const tot=scope.length||1, area=LAB.gu?`${LAB.sido} ${LAB.gu}`:(LAB.sido==='전체'?'전국':LAB.sido);
+  const hist=Array.from({length:10},(_,i)=>scope.filter(x=>Math.min(9,Math.floor(x.g.score/10))===i).length), hmax=Math.max(1,...hist);
+  const gBtn=k=>{ const on=LAB.gsel.includes(k); return `<button class="gpick ${on?'on':''}" data-gpick="${k}" style="--gc:${GR_COL[k]}"><span class="gl">${k}</span><span><b>${cnt[k].toLocaleString()}곳</b><small>${GR_RANGE[k]} · ${(cnt[k]/tot*100).toFixed(1)}%</small></span></button>`; };
+  const rows=list.slice(0,LAB.gn).map((x,i)=>cxRow(x.c,`<td style="text-align:center;color:var(--sub)">${i+1}</td><td><span class="gbdg" style="background:${x.g.gc}">${x.g.gr}</span> <b>${x.g.score}점</b></td><td>${x.s&&x.s.last?`<b>${fmtS(x.s.last)}</b>${x.s.lite?'<br><small style="color:var(--sub)">최근 1년</small>':''}`:'-'}</td><td>${x.s&&x.s.ppa?py(x.s.ppa).toLocaleString()+'만':'-'}</td><td>${x.c.built?(Y-x.c.built)+'년 차':'-'}</td><td>${x.c.cnt}건</td>`)).join('');
+  $('labBody').innerHTML=card('🅰️ 등급별 아파트 한눈에 보기 <small style="color:var(--sub);font-weight:500">전국 아파트를 가치 점수·등급으로 찾기</small>',
+    `<div class="lab-row">${sidoChips()}</div>
+    <div class="gpicks">${GR_ORDER.map(gBtn).join('')}</div>
+    <div class="lab-row" style="margin-top:6px"><span class="lab-subl">점수대</span>${stepBtns('gband',GBANDS)}</div>
+    <div class="lab-row"><span class="lab-subl">정렬</span>${stepBtns('gsort',[['hi','점수 높은 순'],['lo','점수 낮은 순'],['price','비싼 순'],['cheap','싼 순'],['cnt','거래 많은 순'],['new','신축 순']])}</div>
+    <div class="lab-2 mt"><div>
+      <span class="label">${esc(area)} 점수 분포 <small style="color:var(--sub);font-weight:500">(단지 ${scope.length.toLocaleString()}곳)</small></span>
+      <div class="ghist">${hist.map((n,i)=>{ const sc=i*10+5, col=gradeOf(i===9?90:sc)[1]; return `<div title="${i*10}~${i===9?100:i*10+9}점 ${n.toLocaleString()}곳"><i style="height:${Math.max(2,n/hmax*100)}%;background:${col}"></i><small>${i*10}</small></div>`; }).join('')}</div>
+      <p class="lab-note" style="margin-top:6px">S 85점↑ · A 72~84 · B 58~71 · C 45~57 · D 44↓ — 입지(평당가 위치)·동네 안 위상·3년 상승력·고점 대비·전세가율·거래 활발도·연식·동네 시장 신호를 합친 점수예요.</p>
+    </div><div>${mapBox(330)}</div></div>
+    <div class="lab-row mt" style="gap:8px;align-items:center"><input id="gQ" class="gq" placeholder="단지 이름으로 거르기" value="${esc(LAB.gq||'')}">
+      <b style="font-size:14px">${esc(area)} · ${LAB.gsel.length===5?'모든 등급':LAB.gsel.join('·')+'급'}${LAB.gband?' · '+GBANDS.find(b=>b[0]===LAB.gband)[1]:''} <span style="color:var(--accent)">${list.length.toLocaleString()}곳</span></b>
+      <button class="chip" id="gShare" style="margin-left:auto">🔗 이 조건 링크 복사</button></div>
+    <div class="lab-tbl mt" style="max-height:640px"><table class="tr"><tr><th>단지</th><th>순위</th><th>등급·점수</th><th>최근 중위가</th><th>평당</th><th>연식</th><th>1년 거래</th></tr>${rows||'<tr><td colspan="7" class="empty">이 조건에 맞는 단지가 없어요. 등급이나 점수대를 넓혀 보세요.</td></tr>'}</table></div>
+    ${list.length>LAB.gn?`<div style="text-align:center;margin-top:10px"><button class="chip" id="gMore">${Math.min(100,list.length-LAB.gn)}곳 더 보기 (${LAB.gn.toLocaleString()} / ${list.length.toLocaleString()})</button></div>`:''}`,
+    '점수는 국토교통부 실거래가로 계산해요. 2015년부터 시세가 쌓인 단지는 장기 흐름까지, 새로 추가된 단지는 최근 1년 거래로 계산해요. 단지를 누르면 상세 정보와 가치 리포트가 열려요.');
+  bindSido(); document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{ LAB[b.dataset.set]=b.dataset.v; LAB.gn=100; renderLab(); });
+  document.querySelectorAll('[data-sido],[data-gu]').forEach(b=>{ const f=b.onclick; b.onclick=()=>{ LAB.gn=100; f&&f(); }; });
+  document.querySelectorAll('[data-gpick]').forEach(b=>b.onclick=()=>{ const k=b.dataset.gpick; const s=new Set(LAB.gsel); s.has(k)?s.delete(k):s.add(k); LAB.gsel=GR_ORDER.filter(x=>s.has(x)); if(!LAB.gsel.length) LAB.gsel=[k]; LAB.gn=100; renderLab(); });
+  const gq=$('gQ'); if(gq){ let t; gq.oninput=()=>{ clearTimeout(t); t=setTimeout(()=>{ LAB.gq=gq.value; LAB.gn=100; const pos=gq.selectionStart; renderLab().then?.(()=>{ const e=$('gQ'); if(e){ e.focus(); try{ e.setSelectionRange(pos,pos); }catch(_){} } }); },350); }; }
+  const mb=$('gMore'); if(mb) mb.onclick=()=>{ LAB.gn+=100; renderLab(); };
+  const sh=$('gShare'); if(sh) sh.onclick=async()=>{ const u=gradeLink(); try{ if(navigator.share&&/Mobi|Android/i.test(navigator.userAgent)){ await navigator.share({title:'손품협회 등급별 아파트',text:`${area} ${LAB.gsel.join('·')}급 아파트 ${list.length}곳`,url:u}); return; } await navigator.clipboard.writeText(u); toast('링크를 복사했어요'); }catch(e){ prompt('이 링크를 복사하세요',u); } };
+  drawDots(list.slice(0,1500).filter(x=>x.c.geo).map(x=>({lat:x.c.geo[0],lng:x.c.geo[1],color:x.g.gc,r:4,title:`${x.c.name} ${x.g.gr}급 ${x.g.score}점`,cx:x.c.id})),
+    GR_ORDER.filter(k=>LAB.gsel.includes(k)).map(k=>`<span><i style="background:${GR_COL[k]}"></i>${k}급</span>`).join(''));
+}
+});
 
 // index.html 이 먼저 화면을 열었으면 여기서 이어 그립니다
 if(typeof cur!=='undefined'){ if(cur==='lab') renderLab(); if(cur==='today') renderToday(); if(cur==='detail'&&typeof curCx!=='undefined'&&CX[curCx]) window.labDetail(CX[curCx]); }
