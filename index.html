@@ -464,6 +464,10 @@ textarea.memo{width:100%;background:var(--panel2);border:1px solid var(--line);c
 .td-hero .td-date{display:inline-block;background:#ffffff26;border-radius:99px;padding:5px 12px;font-weight:800;font-size:13px}
 .td-hero h2{font-size:30px;letter-spacing:-1px;margin-top:10px}.td-hero p{opacity:.92;margin-top:4px}
 .td-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.vx-share{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px;padding:14px;border-radius:14px;background:linear-gradient(90deg,#fffbe0,#fff4f5);border:1.5px solid #ffe58a}
+.vx-share .td-share{font-size:16px;padding:12px 18px;box-shadow:0 4px 12px rgba(0,0,0,.12)}.vx-link{background:#fff;color:var(--text);font-weight:800;border-radius:14px;padding:12px 14px;border:1.5px solid var(--line)}
+.vx-share small{flex-basis:100%;color:var(--sub);font-size:12.5px}
+@media(max-width:700px){.vx-share .td-share{flex:1}}
 .td-share{background:#fee500;color:#191919;font-weight:900;font-size:17px;border-radius:14px;padding:14px 20px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .td-link{background:#ffffff26;color:#fff;font-weight:700;border-radius:14px;padding:14px 16px;border:1px solid #ffffff55}
 .td-tip{display:block;margin-top:10px;color:#ffffffcc;font-size:13px}
@@ -1601,7 +1605,9 @@ if($('mSearch')) $('mSearch').onsubmit=e=>{ e.preventDefault(); const v=$('mQ').
 { const P=new URLSearchParams(location.search), q=P.get('cx'), v=P.get('v'), sq=P.get('q'), rg=P.get('r');
   if($('heroN')) $('heroN').textContent=CX.length.toLocaleString();
   if(rg&&(SIDOS.includes(rg)||rg==='수도권'||rg==='지방')) region=rg;
-  if(q!=null&&CX[+q]) openCx(+q); else if(sq){ $('q').value=sq; go('list'); renderList(); } else if(rg){ go('list'); renderList(); } else if(v&&TITLES[v]&&v!=='detail') go(v); else if(window.__VIEW&&TITLES[window.__VIEW]) go(window.__VIEW); else go('home'); }
+  if(window.__VXCX!=null&&CX[+window.__VXCX]){ openCx(+window.__VXCX);
+    let n=0; const t=setInterval(()=>{ const e=$('vxInline'); if((e&&e.innerText.length>50)||++n>40){ clearInterval(t); if(e) e.scrollIntoView({behavior:'smooth',block:'start'}); } },250); }
+  else if(q!=null&&CX[+q]) openCx(+q); else if(sq){ $('q').value=sq; go('list'); renderList(); } else if(rg){ go('list'); renderList(); } else if(v&&TITLES[v]&&v!=='detail') go(v); else if(window.__VIEW&&TITLES[window.__VIEW]) go(window.__VIEW); else go('home'); }
 refreshStats().then(()=>{ if(S.nick) sendVisit(); if(cur==='home') renderPoll(); });
 setInterval(refreshStats,30000);
 if(!S.nick){ $('nickBg').classList.add('on'); setTimeout(()=>$('nickIn').focus(),50); }
