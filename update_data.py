@@ -28,6 +28,7 @@ from regions import CAPITAL, SIDO, SHORT2OSM, split_sgg
 BASE = "https://rt.molit.go.kr"
 DATA_JS = "data.js"
 GEO_CACHE = "geo/dong.json"
+EXACT_GEO = "geo/cx.json"
 TARGET_LOCAL = 7000          # 수도권 밖 단지 목표 수
 MIN_TRADES = 4               # 새로 넣을 지방 단지의 최근 1년 최소 거래 수
 MIN_TRADES_CAP = 2           # 새로 넣을 수도권 단지의 최근 1년 최소 거래 수
@@ -311,6 +312,24 @@ def main():
     print(f"수도권 새 단지 {added_cap:,}곳 추가", flush=True)
     geo.save()
     print(f"새 단지 {added + added_cap:,}곳 추가 (좌표 질의 {geo.asked:,}번)", flush=True)
+
+    # 4) 카카오 주소 검색으로 찾아 둔 실제 단지 위치(geo/cx.json)로 좌표 바로잡기
+    try:
+        gx = json.load(open(EXACT_GEO, encoding="utf-8")) if os.path.exists(EXACT_GEO) else {}
+    except Exception as e:  # noqa: BLE001
+        print("  정확 좌표 파일을 못 읽었어요:", e, flush=True)
+        gx = {}
+    fixed = 0
+    for i, line in enumerate(out):
+        c = line.split("|")
+        if len(c) < 12 or c[11] == "1":
+            continue
+        p = gx.get(f"{c[1]}|{c[2]}|{c[0]}")
+        if p and len(p) == 2:
+            c[9], c[10], c[11] = str(p[0]), str(p[1]), "1"
+            out[i] = "|".join(c)
+            fixed += 1
+    print(f"정확한 위치로 옮긴 단지 {fixed:,}곳 (좌표 파일 {len(gx):,}곳)", flush=True)
 
     body = "\n".join(out)
     new = src[:m_cx.start(1)] + body + src[m_cx.end(1):]
