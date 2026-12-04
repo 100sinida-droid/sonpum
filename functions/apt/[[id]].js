@@ -70,7 +70,7 @@ ul.links{columns:2;padding-left:18px}ul.links li{break-inside:avoid;margin:3px 0
 @media(max-width:600px){ul.links{columns:1}h1{font-size:22px}}`;
 
 function page({ title, desc, canonical, body, ld }) {
-  return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7938956361770773" crossorigin="anonymous"></script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${canonical}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="손품협회"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="https://sonpum.pages.dev/og.png"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta property="og:url" content="${canonical}">
 <meta name="robots" content="index,follow,max-snippet:-1">
