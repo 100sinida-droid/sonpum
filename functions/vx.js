@@ -34,7 +34,7 @@ export async function onRequest({ request, env }) {
       const last = ser.slice(-6).sort((a, b) => a - b)[Math.floor(Math.min(6, ser.length) / 2)];
       const sc = g[id] || 0;
       title = sc ? `🏷️ ${name} 가치 리포트 · ${GRADE(sc)}등급 ${sc}점` : `🏷️ ${name} 가치 리포트 — 살 만한 가치가 있을까?`;
-      desc = `${sido} ${loc} · ${built}년 준공 · ${band}㎡${last ? ` 최근 중위가 ${won(last)}` : ''}. 입지·적정가·상승력·전세·동네 환경 점수로 본 이 단지의 가치 | 손품협회`;
+      desc = `${sido} ${loc} · ${built}년 준공 · 대표 ${band}㎡. 입지·적정가·상승력·전세·동네 환경 점수로 본 이 단지의 가치 | 손품협회`;
       ok = true;
     }
   } catch (e) { /* 머리말만 기본값으로 */ }
