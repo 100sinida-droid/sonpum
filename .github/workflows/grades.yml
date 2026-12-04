@@ -1,0 +1,35 @@
+name: 손품협회 단지 가치 등급 계산
+
+on:
+  schedule:
+    - cron: "7 23 * * *"   # 매일 한국시간 아침 8시 7분 (실거래 갱신이 끝난 뒤)
+  workflow_dispatch:        # Actions 화면에서 수동 실행
+
+permissions:
+  contents: write
+
+concurrency:
+  group: grades
+  cancel-in-progress: false
+
+jobs:
+  grades:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node build_grades.js
+      - name: 바뀐 등급 올리기
+        run: |
+          git config user.name "sonpum-bot"
+          git config user.email "sonpum-bot@users.noreply.github.com"
+          git add hist/grades.json
+          git diff --cached --quiet && echo "변경 없음" && exit 0
+          git commit -m "단지 가치 등급 갱신 $(date +%F)"
+          git pull --rebase
+          git push
