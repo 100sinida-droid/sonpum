@@ -13,7 +13,7 @@ const BUNDLES=[
   ['① 집값 전망',[['signal','🚦 집값 신호등'],['flow','흐름 4분면'],['forecast','거래량 예측'],['demand','수급·전망'],['index','가격지수'],['weekly','주간 증감·랭킹'],['report','주간 시황'],['board','전국 현황판']]],
   ['② 청약·줍줍',[['jupjup','🎯 줍줍·무순위'],['cmpet','청약 경쟁률'],['supply','입주·분양'],['unsold','미분양·인구이동']]],
   ['③ 정책·세금',[['policy','정책·규제지역'],['cost','🧾 취득세·복비 계산'],['landp','토지거래허가'],['afford','구입부담·대출'],['macro','경제지표']]],
-  ['④ 실거래·신고가',[['newhigh','🏆 신고가 단지'],['peak','최고가 대비'],['volume','거래량 증감'],['buyer','외지인 거래'],['season','거래 성수기']]],
+  ['④ 실거래·신고가',[['value','🏷️ 단지 가치 리포트'],['newhigh','🏆 신고가 단지'],['peak','최고가 대비'],['volume','거래량 증감'],['buyer','외지인 거래'],['season','거래 성수기']]],
   ['⑤ 동네·입지·교통',[['transit','🚆 교통 호재 현황'],['region','지역분석'],['dong','읍·면·동 분석'],['dmap','데이터맵'],['plan','도시기본계획'],['leader','대장 아파트'],['tier','급지표'],['pop','인구·대장시세'],['income','소득'],['foreign','외국인 주민']]],
   ['⑥ 전세·내집마련',[['buy','🔑 내 돈으로 살 수 있는 집'],['jr','전세가율'],['gap','갭 작은 단지'],['jtrend','매매·전세 추이']]],
   ['⑦ 재건축·연식',[['rebuild','🏗️ 재건축 나이 단지'],['agesize','연식·평형 흐름'],['band','세부흐름분석']]],
@@ -185,7 +185,7 @@ window.renderLab=async function(){
   if(!VIEWS[LAB.tab]) LAB.tab='signal';
   box.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>{ LAB.tab=b.dataset.lt; track('lab',LAB.tab); renderLab(); });
   if(location.protocol==='file:'){ $('labBody').innerHTML='<div class="card mt"><div class="empty">분석실은 사이트를 올린 뒤(https 주소)에서 열려요.</div></div>'; return; }
-  const free=['jupjup','cost','transit','supply','cmpet','unsold','income','macro','weekly','buyer','guide','demand','afford','foreign','policy','plan','landp'].includes(LAB.tab); try{ await loadBase(); const sc=$('labScope'); if(sc) sc.textContent=RJ&&RJ.R&&RJ.R['전국']?'전국':'수도권(지방 분석 자료는 모으는 중)'; }catch(e){ if(free){ try{ await VIEWS[LAB.tab](); }catch(e2){ console.error(e2); } return; } $('labBody').innerHTML=`<div class="card mt"><div class="empty">${esc(e.message)}<br><small>그동안 시장·경제지표의 입주·분양, 미분양·인구이동, 시장 지표는 바로 볼 수 있어요.</small></div></div>`; return; }
+  const free=['value','jupjup','cost','transit','supply','cmpet','unsold','income','macro','weekly','buyer','guide','demand','afford','foreign','policy','plan','landp'].includes(LAB.tab); try{ await loadBase(); const sc=$('labScope'); if(sc) sc.textContent=RJ&&RJ.R&&RJ.R['전국']?'전국':'수도권(지방 분석 자료는 모으는 중)'; }catch(e){ if(free){ try{ await VIEWS[LAB.tab](); }catch(e2){ console.error(e2); } return; } $('labBody').innerHTML=`<div class="card mt"><div class="empty">${esc(e.message)}<br><small>그동안 시장·경제지표의 입주·분양, 미분양·인구이동, 시장 지표는 바로 볼 수 있어요.</small></div></div>`; return; }
   $('labUp').textContent='· 자료 기준 '+RJ.updated;
   try{ await (VIEWS[LAB.tab]||VIEWS.peak)(); }catch(e){ console.error(e); $('labBody').innerHTML=`<div class="card mt"><div class="empty">화면을 그리다 문제가 생겼어요: ${esc(e.message)}</div></div>`; }
 };
@@ -1220,13 +1220,14 @@ window.labDetail=async function(c){
   try{ await loadBase(); const sc=$('labScope'); if(sc) sc.textContent=RJ&&RJ.R&&RJ.R['전국']?'전국':'수도권(지방 분석 자료는 모으는 중)'; }catch(e){ el.innerHTML=''; return; }
   const d=(await loadCx(regOf(c)))[c.id], s=sum(c); if(!$('labLong')) return;
   if(!d||!d.s.length){ el.innerHTML=''; return; }
-  el.innerHTML=`<div class="card mt"><div class="sec-title"><span class="bar"></span>2015년부터 시세 흐름 <span style="color:var(--sub);font-size:13px;font-weight:600">${c.band}㎡ 대표 면적</span><span class="more" id="toCmp">비교에 담기 ›</span></div>
+  el.innerHTML=`<div class="card mt vx-cta" id="vxGo"><div><b>🏷️ 이 단지, 살 만한 가치가 있을까?</b><small>입지·적정가·상승력·전세·동네 환경을 점수로 분석한 가치 리포트</small></div><span>리포트 보기 ›</span></div><div class="card mt"><div class="sec-title"><span class="bar"></span>2015년부터 시세 흐름 <span style="color:var(--sub);font-size:13px;font-weight:600">${c.band}㎡ 대표 면적</span><span class="more" id="toCmp">비교에 담기 ›</span></div>
     ${s?`<div class="lab-kpis"><div><span class="label">역대 최고 (월 중위)</span><b>${fmtS(s.peak)}</b><small>${ymL(s.peakYm)}</small></div><div><span class="label">최근 6개월</span><b>${fmtS(s.last)}</b><small>${s.drop!=null?'고점 대비 '+pct(s.drop):''}</small></div><div><span class="label">전세가율</span><b>${s.jr?Math.round(s.jr*100)+'%':'-'}</b><small>${s.jr?'전세 약 '+fmtS(s.last*s.jr):''}</small></div><div><span class="label">평당 (최근 1년)</span><b>${s.ppa?py(s.ppa).toLocaleString()+'만':'-'}</b></div></div>`:''}
     ${lines([{name:'매매 중위가',pts:d.s},...(d.j&&d.j.length?[{name:'전세 중위 보증금',pts:d.j,color:'#3ddc97'}]:[])],{xl:ymL,fmt:fmtS,legend:true})}</div>`;
   if(d.a&&Object.keys(d.a).length>1){
     const ar=Object.entries(d.a).map(([a,sr])=>{ const vs=sr.map(x=>x[1]); const pk=Math.max(...vs); const rec=sr.slice(-6).map(x=>x[1]).sort((x,y)=>x-y); const lv=rec[Math.floor(rec.length/2)]; return {a:+a,sr,pk,pkm:sr[vs.indexOf(pk)][0],lv,lm:sr[sr.length-1][0],n:sr.length}; }).sort((x,y)=>x.a-y.a);
     el.insertAdjacentHTML('beforeend',`<div class="card mt"><div class="sec-title"><span class="bar"></span>평형별 전수 분석</div><div class="lab-tbl"><table class="tr"><tr><th>전용면적</th><th>최근 거래 (중위)</th><th>역대 최고</th><th>고점 대비</th><th>거래한 달</th></tr>${ar.map(x=>`<tr><td><b>${x.a}㎡</b> <small style="color:var(--sub)">약 ${Math.round(x.a*1.33/3.3058)}평형</small></td><td>${fmtS(x.lv)}<br><small style="color:var(--sub)">${ymL(x.lm)}까지</small></td><td>${fmtS(x.pk)}<br><small style="color:var(--sub)">${ymL(x.pkm)}</small></td><td style="font-weight:800;color:${x.lv>=x.pk*0.99?'#14a46c':'#2f6fd6'}">${pct((x.lv/x.pk-1)*100)}</td><td>${x.n}개월</td></tr>`).join('')}</table></div>${lines(ar.map((x,i)=>({name:x.a+'㎡',pts:x.sr,color:COLORS[i%COLORS.length]})),{xl:ymL,fmt:fmtS,legend:true})}<p class="lab-note">이 단지에서 거래된 면적마다 월별 중위 거래가를 따로 모았어요. 거래가 10건 넘는 면적만 보여 줘요.</p></div>`);
   }
+  $('vxGo').onclick=()=>{ LAB.vx=c.id; LAB.tab='value'; track('value',c.name); go('lab'); };
   $('toCmp').onclick=()=>{ S.cmp=[...(S.cmp||[]).filter(x=>x!==c.id),c.id].slice(-5); save(); LAB.tab='cmp'; go('lab'); };
 };
 /* ─────────── 오늘의 부동산 생생정보 (매일 바뀌는 공유용 페이지) ─────────── */
@@ -1536,6 +1537,118 @@ const TRANSIT=[
  {n:'동탄 트램 (동탄 도시철도)',route:'병점역 ~ 동탄역 ~ 동탄2신도시 ~ 오산 (2개 노선 34㎞)',st:'plan',now:'2026년 안 우선 시공분 착공, 2027년 8월 본공사 착공 계획',open:'2028년 말~2029년 초 목표',sido:['경기'],areas:['경기 화성시','경기 오산시'],src:'https://www.sidae.com/article/2026090608104736876',srcN:'시대일보 (2026.9)'},
  {n:'경기남부광역철도',route:'잠실종합운동장 ~ 수서 ~ 판교 ~ 용인 수지 ~ 수원 광교 ~ 화성 봉담 (50.7㎞)',st:'wait',now:'성남·용인·수원·화성시가 제5차 국가철도망 계획 반영을 요구 중 (사전 경제성 1.20)',open:'미정 (국가계획 반영 전)',sido:['서울','경기'],areas:['경기 성남시','경기 용인시','경기 수원시','경기 화성시'],src:'https://pressian.com/pages/articles/2026100117550803799',srcN:'프레시안 (2026.10)'},
 ];
+
+/* ─────────── 🏷️ 단지 가치 리포트: 사고 싶은 아파트 한 곳을 한 페이지로 ─────────── */
+const kmDist=(a,b)=>{ const R=6371, t=x=>x*Math.PI/180; const dLa=t(b[0]-a[0]), dLo=t(b[1]-a[1]); const h=Math.sin(dLa/2)**2+Math.cos(t(a[0]))*Math.cos(t(b[0]))*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(h)); };
+const pctRank=(arr,v)=>arr.length?arr.filter(x=>x<=v).length/arr.length*100:null;
+const gradeOf=sc=>sc>=85?['S','#b3243a']:sc>=72?['A','#e8364a']:sc>=58?['B','#ff8a65']:sc>=45?['C','#9aa1ad']:['D','#2f6fd6'];
+function vxPicker(c){ return `<div class="msq" id="vxBox" style="margin-bottom:12px"><span class="msq-ic">🏷️</span><input id="vxQ" placeholder="가치를 알고 싶은 아파트 이름 (예: 잠실엘스, 송도 더샵)" autocomplete="off" value="${c?esc(c.name):''}"><div class="msq-dd" id="vxDD"></div></div>`; }
+function bindVxPicker(){ const q=$('vxQ'), dd=$('vxDD'); if(!q) return; let hits=[];
+  const norm=t=>String(t||'').replace(/\s|[()·.,\-]/g,'').toLowerCase();
+  const draw=()=>{ const w=norm(q.value); if(!w){ dd.classList.remove('on'); return; } const parts=q.value.trim().split(/\s+/).map(norm).filter(Boolean);
+    hits=CX.filter(c=>parts.every(p=>norm(c.name+c.sido+c.loc).includes(p))).sort((a,b)=>(norm(b.name).startsWith(w)-norm(a.name).startsWith(w))||b.cnt-a.cnt).slice(0,10);
+    dd.innerHTML=hits.length?hits.map((c,i)=>`<div class="msq-it" data-i="${i}"><b>${esc(c.name)}</b><small>${c.sido} ${esc(c.loc)} · ${c.built}년 · 거래 ${c.cnt}건</small></div>`).join(''):'<div class="msq-no">찾는 단지가 없어요.</div>';
+    dd.classList.add('on'); dd.querySelectorAll('.msq-it').forEach(it=>it.onmousedown=e=>{ e.preventDefault(); LAB.vx=hits[+it.dataset.i].id; track('value',hits[+it.dataset.i].name); renderLab(); }); };
+  q.addEventListener('input',draw); q.addEventListener('focus',()=>{ q.select(); }); q.addEventListener('blur',()=>setTimeout(()=>dd.classList.remove('on'),150));
+  q.addEventListener('keydown',e=>{ if(e.key==='Enter'&&hits[0]){ LAB.vx=hits[0].id; renderLab(); } }); }
+
+Object.assign(VIEWS,{
+async value(){
+  if(window.__VXID!=null){ LAB.vx=window.__VXID; window.__VXID=null; }
+  if(LAB.vx==null&&typeof curCx!=='undefined'&&CX[curCx]) LAB.vx=curCx;
+  let c=LAB.vx!=null?(CX[LAB.vx]&&CX[LAB.vx].id===LAB.vx?CX[LAB.vx]:CX.find(x=>x.id===LAB.vx)):null;
+  if(!c){ $('labBody').innerHTML=card('🏷️ 단지 가치 리포트',vxPicker(null)+`<div class="empty" style="padding:40px 10px">사고 싶은 아파트 이름을 넣으면 <b>입지·가격 위치·적정가·상승력·전세·동네 환경</b>을 한 페이지로 분석해 드려요.</div>
+      <div class="hmore">${CX.filter(x=>x.cnt>=40).sort((a,b)=>b.cnt-a.cnt).slice(0,10).map(x=>`<span data-vx="${x.id}">${esc(x.name)}</span>`).join('')}</div>`,'');
+    bindVxPicker(); document.querySelectorAll('[data-vx]').forEach(b=>b.onclick=()=>{ LAB.vx=+b.dataset.vx; renderLab(); }); return; }
+  const X=await loadExtra(); const k=regOf(c); const s=sum(c);
+  const d=((await loadCx(k))||{})[c.id]||null;
+  if(!s||!s.last){ $('labBody').innerHTML=card('🏷️ 단지 가치 리포트',vxPicker(c)+'<div class="empty">이 단지는 최근 거래가 적어 가치를 계산하기 어려워요. 다른 단지를 골라 보세요.</div>',''); bindVxPicker(); return; }
+  const Y=new Date().getFullYear(), age=Y-c.built;
+  // ── 비교 집단
+  const withS=x=>({c:x,s:sum(x)});
+  const sidoL=CX.filter(x=>x.sido===c.sido).map(withS).filter(x=>x.s&&x.s.ppa);
+  const regL=CX.filter(x=>regOf(x)===k).map(withS).filter(x=>x.s&&x.s.ppa);
+  const pSido=pctRank(sidoL.map(x=>x.s.ppa),s.ppa), regRank=regL.filter(x=>x.s.ppa>s.ppa).length+1;
+  const leader=[...regL].sort((a,b)=>b.s.ppa-a.s.ppa)[0];
+  // 비슷한 단지(같은 시·군·구, 연식 ±7년, 면적 ±15㎡) → 적정가
+  let comps=regL.filter(x=>x.c.id!==c.id&&Math.abs(x.c.built-c.built)<=7&&Math.abs(x.c.band-c.band)<=15&&x.c.cnt>=6);
+  if(c.geo) comps.forEach(x=>x.km=x.c.geo?kmDist(c.geo,x.c.geo):99); comps.sort((a,b)=>(a.km||0)-(b.km||0)); comps=comps.slice(0,10);
+  const med=a=>{ const v=[...a].sort((x,y)=>x-y); return v.length?v[Math.floor(v.length/2)]:null; };
+  const medPpa=med(comps.map(x=>x.s.ppa)); const fair=medPpa?s.last*medPpa/s.ppa:null; const prem=medPpa?(s.ppa/medPpa-1)*100:null;
+  // 가격 흐름: 단지 vs 지역 (3년)
+  const ser=d&&d.s||[]; const ch=(n)=>{ if(ser.length<n+1) return null; const a=ser[ser.length-1-n][1], b=ser[ser.length-1][1]; return a?(b/a-1)*100:null; };
+  const c36=ch(36), c12=ch(12), r36=idxChg(k,36), r12=idxChg(k,12);
+  const out=c36!=null&&r36!=null?c36-r36:null;
+  const sig=(typeof signalOf==='function')?signalOf(k,X):null;
+  const P=poiOf(X,k), sup=X&&X.sp?supplyOf(X,k):null;
+  const now=new Date(); const ym=n=>{ const t=new Date(now); t.setMonth(t.getMonth()+n); return String(t.getFullYear())+String(t.getMonth()+1).padStart(2,'0'); };
+  const fut=sup?Object.entries(sup.mv||{}).filter(([m])=>m>=ym(0)&&m<ym(24)).reduce((a,[,v])=>a+v,0):null;
+  const tr=(typeof TRANSIT!=='undefined')?TRANSIT.filter(t=>t.areas.some(a=>k.startsWith(a)||a.startsWith(k))):[];
+  const jr=s.jr!=null?s.jr*100:null;
+  const cntL=regL.map(x=>x.c.cnt); const pCnt=pctRank(cntL,c.cnt);
+  // ── 점수 (100점)
+  const F=[];
+  F.push({k:'입지 가치',v:pSido,why:`${c.sido} 단지 ${sidoL.length.toLocaleString()}곳 중 평당가 상위 ${Math.max(1,Math.round(100-pSido))}%`});
+  F.push({k:'동네 안 위상',v:regL.length?100-(regRank-1)/regL.length*100:50,why:`${k} ${regL.length}곳 중 평당가 ${regRank}위`});
+  F.push({k:'상승력',v:out==null?50:Math.max(0,Math.min(100,50+out*2.5)),why:out==null?'비교할 3년 자료가 부족해요':`3년 ${pct(c36)} (동네 ${pct(r36)}) → 동네보다 ${out>=0?'+':''}${out.toFixed(1)}%p`});
+  F.push({k:'하방 안정성',v:Math.max(0,Math.min(100,(s.drop!=null?100+s.drop*3:60)*0.6+(jr!=null?Math.min(100,jr*1.4):50)*0.4)),why:`고점 대비 ${s.drop!=null?pct(s.drop):'-'}${jr!=null?` · 전세가율 ${jr.toFixed(0)}%`:''}`});
+  F.push({k:'거래 활발 (환금성)',v:pCnt==null?50:pCnt,why:`2015년 이후 거래 ${c.cnt.toLocaleString()}건 · 동네 상위 ${Math.max(1,Math.round(100-(pCnt||50)))}%`});
+  F.push({k:'연식·미래가치',v:age<=5?95:age<=10?82:age<=15?66:age<=22?52:age<=29?45:62,why:age>=30?`준공 ${age}년 차 · 재건축 연한 도래`:age>=25?`준공 ${age}년 차 · 곧 재건축 연한`:`준공 ${age}년 차`});
+  if(sig) F.push({k:'동네 흐름',v:Math.max(0,Math.min(100,50+sig.sc*12)),why:`집값 신호등 ${sig.lv.e} ${sig.lv.t}`});
+  const score=Math.round(F.reduce((a,x)=>a+x.v,0)/F.length); const [gr,gc]=gradeOf(score);
+  // ── 장점·주의점
+  const good=[], warn=[];
+  if(pSido>=80) good.push(`${c.sido}에서 평당가 상위 ${Math.round(100-pSido)}% 안에 드는 입지예요.`);
+  if(regRank<=3&&regL.length>=10) good.push(`${k}에서 평당가 ${regRank}위, 동네 대장급이에요.`);
+  if(out!=null&&out>=5) good.push(`최근 3년 동네 평균보다 ${out.toFixed(1)}%p 더 올랐어요.`);
+  if(out!=null&&out<=-5) warn.push(`최근 3년 동네 평균보다 ${Math.abs(out).toFixed(1)}%p 덜 올랐어요.`);
+  if(s.drop!=null&&s.drop>=-1) good.push('최근 거래가가 역대 최고 수준이에요 (신고가권).');
+  if(s.drop!=null&&s.drop<=-15) warn.push(`아직 고점보다 ${Math.abs(s.drop).toFixed(0)}% 낮아요. 회복 여력일 수도, 약세일 수도 있어요.`);
+  if(prem!=null&&prem<=-8) good.push(`비슷한 주변 단지보다 평당 ${Math.abs(prem).toFixed(0)}% 싸게 거래돼요.`);
+  if(prem!=null&&prem>=8) warn.push(`비슷한 주변 단지보다 평당 ${prem.toFixed(0)}% 비싸게 거래돼요. 그만한 이유(브랜드·역세권·학군)가 있는지 확인하세요.`);
+  if(jr!=null&&jr>=70) warn.push(`전세가율 ${jr.toFixed(0)}%로 높아요. 갭은 작지만 전세 하락기에 위험할 수 있어요.`);
+  if(jr!=null&&jr<45) warn.push(`전세가율 ${jr.toFixed(0)}%로 낮아 실거주 수요보다 기대감이 큰 편이에요.`);
+  if(c.cnt<30) warn.push('거래가 적은 단지라 팔 때 시간이 걸릴 수 있어요.');
+  if(age>=30) good.push('준공 30년이 넘어 재건축 진단을 받을 수 있는 나이예요.');
+  if(tr.length) good.push(`교통 호재: ${tr.map(t=>t.n).join(', ')}`);
+  if(sig&&sig.sc>=3) good.push(`동네 집값 신호등이 ${sig.lv.t}이에요.`); if(sig&&sig.sc<=-2) warn.push('동네 집값 신호등이 약세 신호예요.');
+  if(fut!=null&&sup){ const past=Object.entries(sup.mv||{}).filter(([m])=>m<ym(0)&&m>=ym(-36)).reduce((a,[,v])=>a+v,0)/1.5; if(past>0&&fut>past*1.3) warn.push(`앞으로 2년 입주 물량 ${fut.toLocaleString()}세대로 평소보다 많아요.`); else if(past>0&&fut<past*0.7) good.push(`앞으로 2년 입주 물량이 평소보다 적어요 (${fut.toLocaleString()}세대).`); }
+  if(P&&P.avoid>0) warn.push(`같은 시·군·구에 화장·봉안시설 ${P.avoid}곳이 있어요 (거리는 따로 확인).`);
+  // ── 그래프용: 단지 vs 동네 지수(100 기준)
+  let chart='';
+  if(ser.length>=12&&RJ.R[k]&&RJ.R[k].i){ const M=RJ.months.map(m=>m.slice(2)); const I=RJ.R[k].i; const start=ser[0][0];
+    const i0=M.indexOf(start); const base=ser[0][1];
+    const a=ser.map(([m,v])=>[m,v/base*100]); const b=i0>=0&&I[i0]?M.slice(i0).map((m,j)=>[m,I[i0+j]/I[i0]*100]).filter(x=>isFinite(x[1])):[];
+    chart=lines([{name:c.name,pts:a},{name:`${k} 실거래 지수`,pts:b,color:'#9aa1ad'}],{xl:ymL,fmt:v=>v.toFixed(0),legend:true,h:240}); }
+  const bar=(v,col)=>`<div style="height:9px;border-radius:9px;background:#f1f2f5;overflow:hidden"><div style="width:${Math.max(3,Math.min(100,v)).toFixed(0)}%;height:100%;background:${col}"></div></div>`;
+  const kv=(a,b,sub)=>`<div class="lab-kpi"><small>${a}</small><b>${b}</b>${sub?`<small>${sub}</small>`:''}</div>`;
+  $('labBody').innerHTML=card('🏷️ 단지 가치 리포트',vxPicker(c)+`
+    <div class="vx-head"><div class="vx-grade" style="border-color:${gc};color:${gc}"><b>${gr}</b><span>${score}점</span></div>
+      <div><h3 style="margin:0;font-size:22px">${esc(c.name)}</h3><div style="color:var(--sub);margin-top:4px">${c.sido} ${esc(c.loc)} · ${c.built}년 준공(${age}년 차) · 대표 ${c.band}㎡ · 거래 ${c.cnt.toLocaleString()}건</div>
+      <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button class="chip on" data-cx="${c.id}">실거래·영상 상세 ›</button><button class="chip" data-golab="region" data-reg="${esc(k)}">${esc(k)} 지역분석 ›</button><button class="chip" data-golab="signal" data-reg="${esc(k)}">동네 신호등 ›</button><button class="chip" id="vxShare">🔗 리포트 공유</button></div></div></div>
+    <div class="lab-kpis mt">${kv('최근 6개월 중위가',fmtS(s.last),`평당 ${py(s.ppa).toLocaleString()}만 원`)}${kv('역대 최고',fmtS(s.peak),`${ymL(String(s.peakYm))} · 고점 대비 ${s.drop!=null?pct(s.drop):'-'}`)}${kv('추정 적정가',fair?fmtS(fair):'-',prem!=null?`비슷한 단지보다 ${prem>=0?'+':''}${prem.toFixed(1)}% ${prem>3?'(비싼 편)':prem<-3?'(싼 편)':'(비슷)'}`:'비교 단지 부족')}${kv('전세가율·갭',jr!=null?jr.toFixed(0)+'%':'-',jr!=null?'갭 약 '+fmtS(s.last*(1-s.jr)):'')}</div>
+    <div class="lab-2 mt"><div><span class="label">가치 점수 7가지</span>${F.map(x=>`<div style="margin:9px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><b>${x.k}</b><span style="color:${gradeOf(x.v)[1]};font-weight:800">${Math.round(x.v)}점</span></div>${bar(x.v,gradeOf(x.v)[1])}<small style="color:var(--sub)">${x.why}</small></div>`).join('')}</div>
+      <div><span class="label">👍 이 단지의 강점</span><ul class="vx-ul">${good.map(t=>`<li>${esc(t)}</li>`).join('')||'<li>눈에 띄는 강점 신호가 아직 없어요.</li>'}</ul>
+        <span class="label" style="display:block;margin-top:12px">⚠️ 사기 전에 확인할 점</span><ul class="vx-ul warn">${warn.map(t=>`<li>${esc(t)}</li>`).join('')||'<li>큰 주의 신호는 없어요.</li>'}</ul></div></div>
+    ${chart?`<span class="label mt" style="display:block;margin-top:16px">단지 vs 동네 가격 흐름 (처음 = 100)</span>${chart}`:''}
+    <div class="lab-kpis mt">${kv('최근 1년',c12!=null?pct(c12):'-',r12!=null?`동네 ${pct(r12)}`:'')}${kv('최근 3년',c36!=null?pct(c36):'-',r36!=null?`동네 ${pct(r36)}`:'')}${kv('동네 대장',leader?esc(leader.c.name):'-',leader?`평당 ${py(leader.s.ppa).toLocaleString()}만`:'')}${kv('동네 순위',`${regRank}위`,`${regL.length}곳 중 (평당가)`)}</div>
+    <span class="label" style="display:block;margin-top:16px">비슷한 주변 단지와 비교 <small style="color:var(--sub);font-weight:500">같은 시·군·구 · 연식 ±7년 · 면적 ±15㎡ · 가까운 순</small></span>
+    <div class="lab-tbl"><table class="tr"><tr><th>단지</th><th>거리</th><th>최근 거래가</th><th>평당</th><th>고점 대비</th></tr>
+      <tr style="background:#fff4f5"><td><b>${esc(c.name)}</b> <small>(이 단지)</small></td><td>-</td><td><b>${fmtS(s.last)}</b></td><td><b>${py(s.ppa).toLocaleString()}만</b></td><td>${s.drop!=null?pct(s.drop):'-'}</td></tr>
+      ${comps.map(({c:x,s:t,km})=>cxRow(x,`<td>${km!=null&&km<99?km.toFixed(1)+'km':'-'}</td><td>${fmtS(t.last)}</td><td class="${t.ppa>s.ppa?'up':'down'}">${py(t.ppa).toLocaleString()}만</td><td>${t.drop!=null?pct(t.drop):'-'}</td>`)).join('')||'<tr><td colspan="5" class="empty">조건에 맞는 비교 단지가 없어요.</td></tr>'}</table></div>
+    <div class="lab-2 mt"><div>${mapBox(320)}</div><div><span class="label">동네 환경 (${esc(k)})</span>
+      ${P?`<div class="td-row"><span class="a">🏫 학교</span><span class="b">${P.school!=null?P.school+'곳':'-'}</span></div><div class="td-row"><span class="a">📚 학원</span><span class="b">${P.acad!=null?P.acad.toLocaleString()+'곳':'-'}</span></div><div class="td-row"><span class="a">🏥 병원·의원</span><span class="b">${P.clinic!=null?P.clinic.toLocaleString()+'곳':'-'}</span></div><div class="td-row"><span class="a">🏪 상가 업소</span><span class="b">${P.store!=null?P.store.toLocaleString()+'곳':'-'}</span></div><div class="td-row"><span class="a">⚱️ 화장·봉안시설</span><span class="b">${P.avoid!=null?P.avoid+'곳':'-'}</span></div>`:'<div class="empty">동네 시설 자료가 없어요.</div>'}
+      <div class="td-row"><span class="a">🏗️ 앞으로 2년 입주</span><span class="b">${fut!=null?fut.toLocaleString()+'세대':'-'}</span></div>
+      <div class="td-row"><span class="a">🚆 교통 호재</span><span class="b" style="white-space:normal;text-align:right">${tr.length?tr.map(t=>esc(t.n)).join(', '):'정리된 호재 없음'}</span></div>
+      <div class="td-row"><span class="a">🚦 동네 신호등</span><span class="b" style="color:${sig?sig.lv.c:'inherit'}">${sig?sig.lv.e+' '+sig.lv.t:'-'}</span></div></div></div>`,
+    '국토교통부 실거래가(2015년~)로 계산했어요. 가치 점수는 입지·동네 위상·상승력·하방 안정성·환금성·연식·동네 흐름을 0~100점으로 매겨 평균 낸 참고 지표이고, 추정 적정가는 비슷한 주변 단지의 평당 중위가로 환산한 값이에요. 층·향·동·리모델링 여부는 반영되지 않으니 현장 임장과 함께 보세요. 투자 권유가 아닙니다.');
+  bindVxPicker();
+  document.querySelectorAll('[data-golab]').forEach(b=>b.onclick=()=>{ if(b.dataset.reg){ LAB.reg=b.dataset.reg; LAB.sig=b.dataset.reg; LAB.sido=b.dataset.reg.split(' ')[0]; LAB.gu=''; } LAB.tab=b.dataset.golab; renderLab(); });
+  const sh=$('vxShare'); if(sh) sh.onclick=()=>{ const t=`🏷️ [손품협회] ${c.name} 가치 리포트 ${gr}등급(${score}점)\n${location.origin}/apt/${c.id}?s=a\n\n최근 ${fmtS(s.last)} · 추정 적정가 ${fair?fmtS(fair):'-'} · 동네 ${regRank}위/${regL.length}곳`; (navigator.clipboard&&window.isSecureContext?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('리포트 요약을 복사했어요!')).catch(()=>prompt('아래 내용을 복사하세요',t)); };
+  const pts=[...comps.filter(x=>x.c.geo).map(({c:x,s:t})=>({lat:x.geo[0],lng:x.geo[1],color:'#9aa1ad',r:6,title:`${x.name} ${fmtS(t.last)}`,cx:x.id}))]; if(c.geo) pts.push({lat:c.geo[0],lng:c.geo[1],color:'#e8364a',r:10,title:`${c.name} ${fmtS(s.last)}`,cx:c.id});
+  drawDots(pts,'<span><i style="background:#e8364a"></i>이 단지</span><span><i style="background:#9aa1ad"></i>비교 단지</span>');
+},
+});
 
 // index.html 이 먼저 화면을 열었으면 여기서 이어 그립니다
 if(typeof cur!=='undefined'){ if(cur==='lab') renderLab(); if(cur==='today') renderToday(); if(cur==='detail'&&typeof curCx!=='undefined'&&CX[curCx]) window.labDetail(CX[curCx]); }
