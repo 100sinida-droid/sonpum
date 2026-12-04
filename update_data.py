@@ -28,8 +28,10 @@ from regions import CAPITAL, SIDO, SHORT2OSM, split_sgg
 BASE = "https://rt.molit.go.kr"
 DATA_JS = "data.js"
 GEO_CACHE = "geo/dong.json"
-TARGET_LOCAL = 4500          # 수도권 밖 단지 목표 수
-MIN_TRADES = 6               # 새로 넣을 단지의 최근 1년 최소 거래 수
+TARGET_LOCAL = 7000          # 수도권 밖 단지 목표 수
+MIN_TRADES = 4               # 새로 넣을 지방 단지의 최근 1년 최소 거래 수
+MIN_TRADES_CAP = 2           # 새로 넣을 수도권 단지의 최근 1년 최소 거래 수
+LUXURY = 150000              # 이 값(만 원) 이상 거래가 있으면 1건만 있어도 넣습니다 (나인원한남·한남더힐 같은 고가 단지)
 GEOCODE_BUDGET = 40 * 60     # 한 번 실행에서 좌표 찾기에 쓸 최대 시간(초)
 UA = "sonpum.pages.dev data builder (github.com/100sinida-droid/sonpum)"
 
@@ -285,8 +287,30 @@ def main():
         lat, lng = jitter(nm, pos)
         out.append("|".join([nm, s, loc, built, road, str(cnt), str(band), series, recent, str(lat), str(lng), "0"]))
         added += 1
+    print(f"새 지방 단지 {added:,}곳 추가", flush=True)
+
+    # 3) 수도권에서 아직 없는 단지 넣기 (거래가 적은 고가 단지 포함)
+    have |= {tuple(l.split("|")[1:3]) + (l.split("|")[0],) for l in out[len(lines):]}
+    cap = sorted(((len(v), max(won(c) for c in v), k) for k, v in groups.items()
+                  if k[0] in CAPITAL and k not in have and (len(v) >= MIN_TRADES_CAP or max(won(c) for c in v) >= LUXURY)),
+                 key=lambda x: (x[1] >= LUXURY, x[0]), reverse=True)
+    print(f"수도권 새 단지 후보 {len(cap):,}곳 (고가 {sum(1 for x in cap if x[1] >= LUXURY):,}곳)", flush=True)
+    added_cap = 0
+    for n, mx, key in cap:
+        s_, loc, nm = key
+        pos = geo.dong(s_, loc)
+        if pos is None:
+            print("  좌표 찾기 시간이 다 돼서 나머지는 다음 실행에서 넣어요.", flush=True)
+            break
+        if not pos or pos == [0, 0]:
+            continue
+        cnt, band, series, recent, built, road = summarize(groups[key])
+        lat, lng = jitter(nm, pos)
+        out.append("|".join([nm, s_, loc, built, road, str(cnt), str(band), series, recent, str(lat), str(lng), "0"]))
+        added_cap += 1
+    print(f"수도권 새 단지 {added_cap:,}곳 추가", flush=True)
     geo.save()
-    print(f"새 단지 {added:,}곳 추가 (좌표 질의 {geo.asked:,}번)", flush=True)
+    print(f"새 단지 {added + added_cap:,}곳 추가 (좌표 질의 {geo.asked:,}번)", flush=True)
 
     body = "\n".join(out)
     new = src[:m_cx.start(1)] + body + src[m_cx.end(1):]
