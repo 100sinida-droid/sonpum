@@ -1624,7 +1624,8 @@ async function vxReport(c,box,inline){
   box.innerHTML=card(inline?'🏷️ 이 단지 가치 리포트 <small style="color:var(--sub);font-weight:500">살 만한 가치가 있을까?</small>':'🏷️ 단지 가치 리포트',(inline?'':vxPicker(c))+`
     <div class="vx-head"><div class="vx-grade" style="border-color:${gc};color:${gc}"><b>${gr}</b><span>${score}점</span></div>
       <div><h3 style="margin:0;font-size:22px">${esc(c.name)}</h3><div style="color:var(--sub);margin-top:4px">${c.sido} ${esc(c.loc)} · ${c.built}년 준공(${age}년 차) · 대표 ${c.band}㎡ · 거래 ${c.cnt.toLocaleString()}건</div>
-      <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${inline?'':`<button class="chip on" data-cx="${c.id}">실거래·영상 상세 ›</button>`}<button class="chip" data-golab="region" data-reg="${esc(k)}">${esc(k)} 지역분석 ›</button><button class="chip" data-golab="signal" data-reg="${esc(k)}">동네 신호등 ›</button><button class="chip" id="vxShare">🔗 리포트 공유</button></div></div></div>
+      <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${inline?'':`<button class="chip on" data-cx="${c.id}">실거래·영상 상세 ›</button>`}<button class="chip" data-golab="region" data-reg="${esc(k)}">${esc(k)} 지역분석 ›</button><button class="chip" data-golab="signal" data-reg="${esc(k)}">동네 신호등 ›</button></div></div></div>
+    <div class="vx-share"><button class="td-share" id="vxShare">📢 손품협회 부동산 정보공유</button><button class="vx-link" id="vxLink">🔗 링크만 복사</button><small>휴대폰은 바로 카카오톡을 고르면 돼요. PC는 눌러서 복사한 뒤 단톡방에 붙여 넣으세요. 글 아래에 <b>링크 미리보기(제목+등급)</b>가 자동으로 붙어요.</small></div>
     <div class="lab-kpis mt">${kv(s.lite?'최근 1년 중위가':'최근 6개월 중위가',fmtS(s.last),`평당 ${py(s.ppa).toLocaleString()}만 원`)}${kv('역대 최고',s.peak?fmtS(s.peak):'-',s.peak?`${ymL(String(s.peakYm))} · 고점 대비 ${s.drop!=null?pct(s.drop):'-'}`:'2015년 시세 자료 준비 중')}${kv('추정 적정가',fair?fmtS(fair):'-',prem!=null?`비슷한 단지보다 ${prem>=0?'+':''}${prem.toFixed(1)}% ${prem>3?'(비싼 편)':prem<-3?'(싼 편)':'(비슷)'}`:'비교 단지 부족')}${kv('전세가율·갭',jr!=null?jr.toFixed(0)+'%':'-',jr!=null?'갭 약 '+fmtS(s.last*(1-s.jr)):'')}</div>
     <div class="lab-2 mt"><div><span class="label">가치 점수 7가지</span>${F.map(x=>`<div style="margin:9px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><b>${x.k}</b><span style="color:${gradeOf(x.v)[1]};font-weight:800">${Math.round(x.v)}점</span></div>${bar(x.v,gradeOf(x.v)[1])}<small style="color:var(--sub)">${x.why}</small></div>`).join('')}</div>
       <div><span class="label">👍 이 단지의 강점</span><ul class="vx-ul">${good.map(t=>`<li>${esc(t)}</li>`).join('')||'<li>눈에 띄는 강점 신호가 아직 없어요.</li>'}</ul>
@@ -1643,7 +1644,16 @@ async function vxReport(c,box,inline){
     '국토교통부 실거래가(2015년~)로 계산했어요. 가치 점수는 입지·동네 위상·상승력·하방 안정성·환금성·연식·동네 흐름을 0~100점으로 매겨 평균 낸 참고 지표이고, 추정 적정가는 비슷한 주변 단지의 평당 중위가로 환산한 값이에요. 층·향·동·리모델링 여부는 반영되지 않으니 현장 임장과 함께 보세요. 투자 권유가 아닙니다.');
   if(!inline) bindVxPicker();
   box.querySelectorAll('[data-golab]').forEach(b=>b.onclick=()=>{ if(b.dataset.reg){ LAB.reg=b.dataset.reg; LAB.sig=b.dataset.reg; LAB.sido=b.dataset.reg.split(' ')[0]; LAB.gu=''; } LAB.tab=b.dataset.golab; if(inline) go('lab'); else renderLab(); });
-  const sh=box.querySelector('#vxShare'); if(sh) sh.onclick=()=>{ const t=`🏷️ [손품협회] ${c.name} 가치 리포트 ${gr}등급(${score}점)\n${location.origin}/apt/${c.id}?s=a\n\n최근 ${fmtS(s.last)} · 추정 적정가 ${fair?fmtS(fair):'-'} · 동네 ${regRank}위/${regL.length}곳`; (navigator.clipboard&&window.isSecureContext?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('리포트 요약을 복사했어요!')).catch(()=>prompt('아래 내용을 복사하세요',t)); };
+  { const link=`${location.origin}/vx?id=${c.id}`;
+    const share=[`🏷️ ${c.name} 가치 리포트 — ${gr}등급 ${score}점`,link,'',
+      `· ${s.lite?'최근 1년':'최근'} 중위가 ${fmtS(s.last)} (평당 ${py(s.ppa).toLocaleString()}만)`,
+      fair?`· 추정 적정가 ${fmtS(fair)}${prem!=null?` (비슷한 단지보다 ${prem>=0?'+':''}${prem.toFixed(1)}%)`:''}`:'',
+      `· ${k} ${regRank}위 / ${regL.length}곳`,'','👆 위 링크에서 리포트 전체 보기'].filter((x,i,arr)=>x!==''||(arr[i-1]!==''&&i>0)).join('\n');
+    const cp=(t,msg)=>{ if(navigator.clipboard&&window.isSecureContext) navigator.clipboard.writeText(t).then(()=>toast(msg)).catch(()=>prompt('아래 내용을 복사하세요',t)); else prompt('아래 내용을 복사하세요',t); };
+    const sh=box.querySelector('#vxShare'); if(sh) sh.onclick=()=>{ track('share','vx-kakao');
+      if(navigator.share&&matchMedia('(pointer:coarse)').matches){ navigator.share({text:share}).catch(()=>{}); return; }
+      cp(share,'복사했어요! 카톡 단톡방 입력창에 붙여 넣고(Ctrl+V) 보내면 아래에 링크 미리보기가 붙어요'); };
+    const ln=box.querySelector('#vxLink'); if(ln) ln.onclick=()=>{ track('share','vx-link'); cp(`🏷️ ${c.name} 가치 리포트 — ${gr}등급 ${score}점\n${link}`,'링크를 복사했어요!'); }; }
   if(inline) return;
   const pts=[...comps.filter(x=>x.c.geo).map(({c:x,s:t})=>({lat:x.geo[0],lng:x.geo[1],color:'#9aa1ad',r:6,title:`${x.name} ${fmtS(t.last)}`,cx:x.id}))]; if(c.geo) pts.push({lat:c.geo[0],lng:c.geo[1],color:'#e8364a',r:10,title:`${c.name} ${fmtS(s.last)}`,cx:c.id});
   drawDots(pts,'<span><i style="background:#e8364a"></i>이 단지</span><span><i style="background:#9aa1ad"></i>비교 단지</span>');
