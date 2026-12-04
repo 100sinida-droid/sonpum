@@ -435,6 +435,12 @@ textarea.memo{width:100%;background:var(--panel2);border:1px solid var(--line);c
 .hcard b{display:block;font-size:15px;line-height:1.35}.hcard small{display:block;color:var(--sub);font-size:12.5px;margin-top:4px}
 .hmore{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.hmore span{border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:13px;cursor:pointer;background:#fafbfc}.hmore span:hover{border-color:var(--accent);color:var(--accent)}
 @media(max-width:900px){.htop .hgrid{grid-template-columns:1fr 1fr}}@media(max-width:520px){.htop .hgrid{grid-template-columns:1fr}}
+.msq{position:relative;display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:4px 8px 4px 12px;margin:0 0 10px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.msq:focus-within{border-color:var(--accent)}.msq-ic{font-size:16px}.msq input{flex:1;border:0;outline:0;font-size:15px;padding:10px 0;background:transparent;font-family:inherit}
+.msq-x{background:none;color:var(--sub);font-size:14px;padding:6px 8px;display:none}.msq.has .msq-x{display:block}
+.msq-dd{position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1.5px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.12);z-index:1000;max-height:360px;overflow:auto;display:none}
+.msq-dd.on{display:block}.msq-it{padding:10px 14px;cursor:pointer;border-bottom:1px solid #f1f2f5}.msq-it:last-child{border:0}.msq-it:hover,.msq-it.sel{background:#fff4f5}
+.msq-it b{font-size:14.5px}.msq-it small{display:block;color:var(--sub);font-size:12.5px;margin-top:2px}.msq-it em{font-style:normal;color:var(--accent);font-weight:800}.msq-no{padding:14px;color:var(--sub);font-size:14px}
 .td-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(90deg,#fff4e5,#ffeef2);border:1.5px solid #ffd2b0;border-radius:18px;padding:16px 20px;margin-bottom:18px;cursor:pointer}
 .td-banner b{display:block;font-size:17px}.td-banner small{color:var(--sub);font-size:13px}.td-banner span{font-weight:800;color:var(--accent);white-space:nowrap}
 .td-hero{border-radius:22px;padding:26px 26px 22px;margin-bottom:16px;color:#fff;background:linear-gradient(135deg,#ff6a3d 0%,#e8364a 55%,#b4235a 100%);position:relative;overflow:hidden}
@@ -564,6 +570,7 @@ textarea.memo{width:100%;background:var(--panel2);border:1px solid var(--line);c
 
     <section class="view" id="v-map">
       <div class="legend"><span><i style="background:#8b7cf0"></i>영상 있는 단지</span><span><i style="background:#7a7a8c"></i>실거래만 있는 단지</span><span><i style="background:#ff4d5e"></i>랜선 임장 완료</span><span><i style="background:#3ddc97"></i>현장 임장 인증</span></div>
+      <div class="msq" id="mapSearch"><span class="msq-ic">🔍</span><input id="mapQ" placeholder="아파트 이름으로 지도에서 찾기 (예: 잠실엘스, 송도 더샵)" autocomplete="off"><button id="mapQx" class="msq-x" title="지우기">✕</button><div class="msq-dd" id="mapDD"></div></div>
       <div class="chips" id="mapJump" style="margin:0 0 10px"></div>
       <div id="map"></div>
     </section>
@@ -908,7 +915,32 @@ function mapJump(){ const el=$('mapJump'); if(!el||el.dataset.on) return; el.dat
     el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
     if(KMAP){ const bd=new kakao.maps.LatLngBounds(); pts.forEach(p=>bd.extend(new kakao.maps.LatLng(p[0],p[1]))); KMAP.setBounds(bd); }
     else if(MAP){ MAP.fitBounds(pts,{padding:[30,30]}); } }); }
-function renderMap(){ mapJump();
+let KFOC=null;
+function mapFocus(c){ if(!c||!c.geo) return; track('search',c.name,'지도');
+  if(KMAP){ const ll=new kakao.maps.LatLng(c.geo[0],c.geo[1]); KMAP.setLevel(3); KMAP.setCenter(ll);
+    if(KFOC) KFOC.setMap(null); KFOC=new kakao.maps.Marker({position:ll,map:KMAP,zIndex:10});
+    KIW.setContent(popupHTML(c,false)); KIW.open(KMAP,KFOC); return; }
+  if(MAP){ MAP.setView(c.geo,16); L.popup().setLatLng(c.geo).setContent(popupHTML(c,true)).openOn(MAP); } }
+function mapSearch(){ const box=$('mapSearch'); if(!box||box.dataset.on) return; box.dataset.on=1;
+  const q=$('mapQ'), dd=$('mapDD'); let hits=[], sel=0;
+  const norm=t=>String(t||'').replace(/\s|[()·.,\-]/g,'').toLowerCase();
+  const hl=(t,w)=>{ const i=t.replace(/\s/g,'').toLowerCase().indexOf(w); if(!w||i<0) return esc(t); let n=0,a=-1,b=-1; for(let k=0;k<t.length;k++){ if(/\s/.test(t[k])) continue; if(n===i) a=k; n++; if(n===i+w.length){ b=k+1; break; } } return a<0?esc(t):esc(t.slice(0,a))+'<em>'+esc(t.slice(a,b))+'</em>'+esc(t.slice(b)); };
+  const draw=()=>{ const w=norm(q.value); box.classList.toggle('has',!!q.value);
+    if(!w){ dd.classList.remove('on'); return; }
+    const parts=q.value.trim().split(/\s+/).map(norm).filter(Boolean);
+    hits=CX.filter(c=>c.geo&&parts.every(p=>norm(c.name+c.sido+c.loc).includes(p)))
+      .sort((a,b)=>(norm(b.name).startsWith(w)-norm(a.name).startsWith(w))||(norm(b.name).includes(w)-norm(a.name).includes(w))||b.cnt-a.cnt).slice(0,10);
+    sel=0;
+    dd.innerHTML=hits.length?hits.map((c,i)=>`<div class="msq-it ${i===sel?'sel':''}" data-i="${i}"><b>${hl(c.name,w)}</b><small>${c.sido} ${esc(c.loc)} · ${c.built}년${c.series.length?' · 최근 '+fmtS(c.series[c.series.length-1].p):''}</small></div>`).join(''):'<div class="msq-no">찾는 단지가 없어요. 이름 일부만 넣어 보세요 (예: 엘스, 래미안).</div>';
+    dd.classList.add('on');
+    dd.querySelectorAll('.msq-it').forEach(it=>it.onmousedown=e=>{ e.preventDefault(); pick(+it.dataset.i); }); };
+  const pick=i=>{ const c=hits[i]; if(!c) return; q.value=c.name; dd.classList.remove('on'); q.blur(); mapFocus(c); };
+  q.addEventListener('input',draw); q.addEventListener('focus',draw); q.addEventListener('blur',()=>setTimeout(()=>dd.classList.remove('on'),150));
+  q.addEventListener('keydown',e=>{ if(!hits.length) return;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); sel=(sel+(e.key==='ArrowDown'?1:hits.length-1))%hits.length; dd.querySelectorAll('.msq-it').forEach((it,i)=>it.classList.toggle('sel',i===sel)); }
+    else if(e.key==='Enter'){ e.preventDefault(); pick(sel); } else if(e.key==='Escape'){ dd.classList.remove('on'); } });
+  $('mapQx').onclick=()=>{ q.value=''; box.classList.remove('has'); dd.classList.remove('on'); if(KFOC){ KFOC.setMap(null); KFOC=null; } q.focus(); }; }
+function renderMap(){ mapJump(); mapSearch();
   const key=(window.KAKAO_KEY||'').trim();
   if(key&&!KTRY){ KTRY=true; $('map').innerHTML='<div class="empty">카카오 지도를 불러오는 중…</div>';
     const sc=document.createElement('script'); sc.src='https://dapi.kakao.com/v2/maps/sdk.js?appkey='+encodeURIComponent(key)+'&autoload=false&libraries=clusterer';
