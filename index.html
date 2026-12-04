@@ -468,6 +468,7 @@ textarea.memo{width:100%;background:var(--panel2);border:1px solid var(--line);c
 .lab-share{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;padding:12px 14px;border-radius:14px;background:linear-gradient(90deg,#fffbe0,#fff4f5);border:1.5px solid #ffe58a}
 .lab-share .ls-t b{display:block;font-size:16px}.lab-share .ls-t small{color:var(--sub);font-size:12.5px}.lab-share .ls-b{display:flex;gap:6px;flex-wrap:wrap}
 .ls-kakao{background:#fee500;color:#191919;font-weight:900;border-radius:12px;padding:10px 14px;border:0;cursor:pointer;font-family:inherit;font-size:14px;box-shadow:0 3px 10px rgba(0,0,0,.1)}
+.pg-share{margin:0 0 14px}#v-home>.pg-share{margin:18px 0 0}
 .ls-link{background:#fff;color:var(--text);font-weight:800;border-radius:12px;padding:10px 12px;border:1.5px solid var(--line);cursor:pointer;font-family:inherit;font-size:14px}
 @media(max-width:700px){.lab-share .ls-b{width:100%}.ls-kakao{flex:1}}
 .vx-share{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px;padding:14px;border-radius:14px;background:linear-gradient(90deg,#fffbe0,#fff4f5);border:1.5px solid #ffe58a}
@@ -843,7 +844,20 @@ function go(k){ cur=k; track('view',k); document.querySelectorAll('.view').forEa
   if(PLAYK.includes(k)||k==='charts'||k==='dex') track('game',k);
   const nk=k==='detail'?'list':PLAYK.includes(k)?'play':k==='about'?'me':k;
   document.querySelectorAll('.nav [data-go],.bottom-nav [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===nk));
-  $('pageTitle').textContent=TITLES[k]; if($('freeBar')) $('freeBar').classList.toggle('hide',k==='home'); render(); window.scrollTo({top:0}); }
+  $('pageTitle').textContent=TITLES[k]; if($('freeBar')) $('freeBar').classList.toggle('hide',k==='home'); render(); try{ pageShare(k); }catch(e){} window.scrollTo({top:0}); }
+/* ===== 모든 메뉴 공유 버튼 ===== */
+const VSHARE={"home": ["🏠", "손품협회", "전국 아파트 실거래가·분석 52가지·임장 영상을 한곳에 모은 무료 부동산 사이트"], "map": ["🗺️", "임장 지도", "전국 아파트 가치 등급이 점으로 뜨는 랜선 임장 지도"], "list": ["🔎", "단지 찾기", "전국 1만 9천여 아파트 실거래가·시세 검색"], "videos": ["🎬", "영상 피드", "단지별 유튜브 임장 영상 모아 보기"], "lounge": ["💬", "라운지", "단지별 임장 후기·질문·실시간 채팅"], "dex": ["📒", "단지 도감", "랜선 임장한 단지를 카드로 모으기"], "me": ["📓", "내 임장 일지", "손품협회 등급·배지·오늘의 미션"], "rank": ["🏆", "명예의 전당", "집값 맞히기 고수 손품러 랭킹"], "charts": ["📈", "시세 랭킹", "1년 상승률·하락률·평당가·거래량 아파트 순위"], "play": ["🎮", "부동산 놀이터", "집값 맞히기·단지 월드컵·집 성향 테스트"], "hilo": ["⚖️", "어디가 더 비쌀까?", "두 아파트 중 더 비싼 곳 맞히기 게임, 몇 연승 가능?"], "cup": ["🏟️", "살고 싶은 단지 월드컵", "아파트 이상형 월드컵으로 나의 원픽 찾기"], "budget": ["💰", "내 돈으로 어디 살까", "예산 하나로 살 수 있는 전국 아파트 찾기"], "salary": ["💼", "월급으로 몇 년?", "저축만으로 그 아파트까지 몇 년 걸릴까"], "test": ["🧭", "나의 집 성향 테스트", "6문항으로 알아보는 내 집 취향과 추천 단지"], "about": ["ℹ️", "손품협회 안내", "손품협회 소개와 데이터 출처"]};
+function pageShare(k){ if(k==='lab'||k==='today') return; const sec=$('v-'+k); if(!sec) return;
+  let e,n,d,link;
+  if(k==='detail'){ const c=CX[curCx]; if(!c) return; e='🏢'; n=c.name; d=`${c.sido} ${c.loc} 실거래가·시세·임장 영상·가치 리포트`; link=location.origin+'/vx?id='+c.id; }
+  else { const v=VSHARE[k]; if(!v) return; [e,n,d]=v; link=location.origin+(k==='home'?'/':'/go?v='+k); }
+  let bar=sec.querySelector(':scope > .pg-share'); if(!bar){ bar=document.createElement('div'); bar.className='pg-share'; if(k==='home') sec.appendChild(bar); else sec.prepend(bar); }
+  bar.innerHTML=`<div class="lab-share"><div class="ls-t"><b>${e} ${esc(n)}</b><small>${esc(d)}</small></div><div class="ls-b"><button class="ls-kakao" data-ps="k">📢 손품협회 부동산 정보공유</button><button class="ls-link" data-ps="l">🔗 링크 복사</button></div></div>`;
+  const cp=(t,msg)=>{ if(navigator.clipboard&&window.isSecureContext) navigator.clipboard.writeText(t).then(()=>toast(msg)).catch(()=>prompt('아래 내용을 복사하세요',t)); else prompt('아래 내용을 복사하세요',t); };
+  bar.querySelector('[data-ps="k"]').onclick=()=>{ track('share','page-'+k); const txt=`${e} [손품협회] ${n} — ${d}\n${link}\n\n📊 국토교통부 실거래가·공공데이터로 만든 무료 부동산 사이트\n👆 위 링크에서 바로 보기`;
+    if(navigator.share&&matchMedia('(pointer:coarse)').matches){ navigator.share({text:txt}).catch(()=>{}); return; }
+    cp(txt,'복사했어요! 카톡 단톡방 입력창에 붙여 넣고(Ctrl+V) 보내면 아래에 링크 미리보기가 붙어요'); };
+  bar.querySelector('[data-ps="l"]').onclick=()=>{ track('share','page-link-'+k); cp(`${e} [손품협회] ${n}\n${link}`,'링크를 복사했어요!'); }; }
 function openCx(id){ curCx=id; if(CX[id]) track('cx',CX[id].name,CX[id].sido); go('detail'); }
 
 /* ===== 렌더 ===== */
