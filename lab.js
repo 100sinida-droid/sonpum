@@ -1220,14 +1220,16 @@ window.labDetail=async function(c){
   try{ await loadBase(); const sc=$('labScope'); if(sc) sc.textContent=RJ&&RJ.R&&RJ.R['전국']?'전국':'수도권(지방 분석 자료는 모으는 중)'; }catch(e){ el.innerHTML=''; return; }
   const d=(await loadCx(regOf(c)))[c.id], s=sum(c); if(!$('labLong')) return;
   if(!d||!d.s.length){ el.innerHTML=''; return; }
-  el.innerHTML=`<div class="card mt vx-cta" id="vxGo"><div><b>🏷️ 이 단지, 살 만한 가치가 있을까?</b><small>입지·적정가·상승력·전세·동네 환경을 점수로 분석한 가치 리포트</small></div><span>리포트 보기 ›</span></div><div class="card mt"><div class="sec-title"><span class="bar"></span>2015년부터 시세 흐름 <span style="color:var(--sub);font-size:13px;font-weight:600">${c.band}㎡ 대표 면적</span><span class="more" id="toCmp">비교에 담기 ›</span></div>
+  el.innerHTML=`<div class="card mt vx-cta" id="vxGo"><div><b>🏷️ 이 단지, 살 만한 가치가 있을까?</b><small>아래에 입지·적정가·상승력·전세·동네 환경 가치 리포트가 있어요</small></div><span>리포트로 내려가기 ↓</span></div><div class="card mt"><div class="sec-title"><span class="bar"></span>2015년부터 시세 흐름 <span style="color:var(--sub);font-size:13px;font-weight:600">${c.band}㎡ 대표 면적</span><span class="more" id="toCmp">비교에 담기 ›</span></div>
     ${s?`<div class="lab-kpis"><div><span class="label">역대 최고 (월 중위)</span><b>${fmtS(s.peak)}</b><small>${ymL(s.peakYm)}</small></div><div><span class="label">최근 6개월</span><b>${fmtS(s.last)}</b><small>${s.drop!=null?'고점 대비 '+pct(s.drop):''}</small></div><div><span class="label">전세가율</span><b>${s.jr?Math.round(s.jr*100)+'%':'-'}</b><small>${s.jr?'전세 약 '+fmtS(s.last*s.jr):''}</small></div><div><span class="label">평당 (최근 1년)</span><b>${s.ppa?py(s.ppa).toLocaleString()+'만':'-'}</b></div></div>`:''}
     ${lines([{name:'매매 중위가',pts:d.s},...(d.j&&d.j.length?[{name:'전세 중위 보증금',pts:d.j,color:'#3ddc97'}]:[])],{xl:ymL,fmt:fmtS,legend:true})}</div>`;
   if(d.a&&Object.keys(d.a).length>1){
     const ar=Object.entries(d.a).map(([a,sr])=>{ const vs=sr.map(x=>x[1]); const pk=Math.max(...vs); const rec=sr.slice(-6).map(x=>x[1]).sort((x,y)=>x-y); const lv=rec[Math.floor(rec.length/2)]; return {a:+a,sr,pk,pkm:sr[vs.indexOf(pk)][0],lv,lm:sr[sr.length-1][0],n:sr.length}; }).sort((x,y)=>x.a-y.a);
     el.insertAdjacentHTML('beforeend',`<div class="card mt"><div class="sec-title"><span class="bar"></span>평형별 전수 분석</div><div class="lab-tbl"><table class="tr"><tr><th>전용면적</th><th>최근 거래 (중위)</th><th>역대 최고</th><th>고점 대비</th><th>거래한 달</th></tr>${ar.map(x=>`<tr><td><b>${x.a}㎡</b> <small style="color:var(--sub)">약 ${Math.round(x.a*1.33/3.3058)}평형</small></td><td>${fmtS(x.lv)}<br><small style="color:var(--sub)">${ymL(x.lm)}까지</small></td><td>${fmtS(x.pk)}<br><small style="color:var(--sub)">${ymL(x.pkm)}</small></td><td style="font-weight:800;color:${x.lv>=x.pk*0.99?'#14a46c':'#2f6fd6'}">${pct((x.lv/x.pk-1)*100)}</td><td>${x.n}개월</td></tr>`).join('')}</table></div>${lines(ar.map((x,i)=>({name:x.a+'㎡',pts:x.sr,color:COLORS[i%COLORS.length]})),{xl:ymL,fmt:fmtS,legend:true})}<p class="lab-note">이 단지에서 거래된 면적마다 월별 중위 거래가를 따로 모았어요. 거래가 10건 넘는 면적만 보여 줘요.</p></div>`);
   }
-  $('vxGo').onclick=()=>{ LAB.vx=c.id; LAB.tab='value'; track('value',c.name); go('lab'); };
+  el.insertAdjacentHTML('beforeend','<div id="vxInline" class="mt"></div>');
+  $('vxGo').onclick=()=>{ const t=$('vxInline'); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); };
+  try{ await vxReport(c,$('vxInline'),true); }catch(e){ console.warn('가치 리포트',e); }
   $('toCmp').onclick=()=>{ S.cmp=[...(S.cmp||[]).filter(x=>x!==c.id),c.id].slice(-5); save(); LAB.tab='cmp'; go('lab'); };
 };
 /* ─────────── 오늘의 부동산 생생정보 (매일 바뀌는 공유용 페이지) ─────────── */
@@ -1552,17 +1554,10 @@ function bindVxPicker(){ const q=$('vxQ'), dd=$('vxDD'); if(!q) return; let hits
   q.addEventListener('input',draw); q.addEventListener('focus',()=>{ q.select(); }); q.addEventListener('blur',()=>setTimeout(()=>dd.classList.remove('on'),150));
   q.addEventListener('keydown',e=>{ if(e.key==='Enter'&&hits[0]){ LAB.vx=hits[0].id; renderLab(); } }); }
 
-Object.assign(VIEWS,{
-async value(){
-  if(window.__VXID!=null){ LAB.vx=window.__VXID; window.__VXID=null; }
-  if(LAB.vx==null&&typeof curCx!=='undefined'&&CX[curCx]) LAB.vx=curCx;
-  let c=LAB.vx!=null?(CX[LAB.vx]&&CX[LAB.vx].id===LAB.vx?CX[LAB.vx]:CX.find(x=>x.id===LAB.vx)):null;
-  if(!c){ $('labBody').innerHTML=card('🏷️ 단지 가치 리포트',vxPicker(null)+`<div class="empty" style="padding:40px 10px">사고 싶은 아파트 이름을 넣으면 <b>입지·가격 위치·적정가·상승력·전세·동네 환경</b>을 한 페이지로 분석해 드려요.</div>
-      <div class="hmore">${CX.filter(x=>x.cnt>=40).sort((a,b)=>b.cnt-a.cnt).slice(0,10).map(x=>`<span data-vx="${x.id}">${esc(x.name)}</span>`).join('')}</div>`,'');
-    bindVxPicker(); document.querySelectorAll('[data-vx]').forEach(b=>b.onclick=()=>{ LAB.vx=+b.dataset.vx; renderLab(); }); return; }
+async function vxReport(c,box,inline){
   const X=await loadExtra(); const k=regOf(c); const s=sum(c);
   const d=((await loadCx(k))||{})[c.id]||null;
-  if(!s||!s.last){ $('labBody').innerHTML=card('🏷️ 단지 가치 리포트',vxPicker(c)+'<div class="empty">이 단지는 최근 거래가 적어 가치를 계산하기 어려워요. 다른 단지를 골라 보세요.</div>',''); bindVxPicker(); return; }
+  if(!s||!s.last){ box.innerHTML=inline?'':card('🏷️ 단지 가치 리포트',vxPicker(c)+'<div class="empty">이 단지는 최근 거래가 적어 가치를 계산하기 어려워요. 다른 단지를 골라 보세요.</div>',''); if(!inline) bindVxPicker(); return; }
   const Y=new Date().getFullYear(), age=Y-c.built;
   // ── 비교 집단
   const withS=x=>({c:x,s:sum(x)});
@@ -1622,10 +1617,10 @@ async value(){
     chart=lines([{name:c.name,pts:a},{name:`${k} 실거래 지수`,pts:b,color:'#9aa1ad'}],{xl:ymL,fmt:v=>v.toFixed(0),legend:true,h:240}); }
   const bar=(v,col)=>`<div style="height:9px;border-radius:9px;background:#f1f2f5;overflow:hidden"><div style="width:${Math.max(3,Math.min(100,v)).toFixed(0)}%;height:100%;background:${col}"></div></div>`;
   const kv=(a,b,sub)=>`<div class="lab-kpi"><small>${a}</small><b>${b}</b>${sub?`<small>${sub}</small>`:''}</div>`;
-  $('labBody').innerHTML=card('🏷️ 단지 가치 리포트',vxPicker(c)+`
+  box.innerHTML=card(inline?'🏷️ 이 단지 가치 리포트 <small style="color:var(--sub);font-weight:500">살 만한 가치가 있을까?</small>':'🏷️ 단지 가치 리포트',(inline?'':vxPicker(c))+`
     <div class="vx-head"><div class="vx-grade" style="border-color:${gc};color:${gc}"><b>${gr}</b><span>${score}점</span></div>
       <div><h3 style="margin:0;font-size:22px">${esc(c.name)}</h3><div style="color:var(--sub);margin-top:4px">${c.sido} ${esc(c.loc)} · ${c.built}년 준공(${age}년 차) · 대표 ${c.band}㎡ · 거래 ${c.cnt.toLocaleString()}건</div>
-      <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button class="chip on" data-cx="${c.id}">실거래·영상 상세 ›</button><button class="chip" data-golab="region" data-reg="${esc(k)}">${esc(k)} 지역분석 ›</button><button class="chip" data-golab="signal" data-reg="${esc(k)}">동네 신호등 ›</button><button class="chip" id="vxShare">🔗 리포트 공유</button></div></div></div>
+      <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${inline?'':`<button class="chip on" data-cx="${c.id}">실거래·영상 상세 ›</button>`}<button class="chip" data-golab="region" data-reg="${esc(k)}">${esc(k)} 지역분석 ›</button><button class="chip" data-golab="signal" data-reg="${esc(k)}">동네 신호등 ›</button><button class="chip" id="vxShare">🔗 리포트 공유</button></div></div></div>
     <div class="lab-kpis mt">${kv('최근 6개월 중위가',fmtS(s.last),`평당 ${py(s.ppa).toLocaleString()}만 원`)}${kv('역대 최고',fmtS(s.peak),`${ymL(String(s.peakYm))} · 고점 대비 ${s.drop!=null?pct(s.drop):'-'}`)}${kv('추정 적정가',fair?fmtS(fair):'-',prem!=null?`비슷한 단지보다 ${prem>=0?'+':''}${prem.toFixed(1)}% ${prem>3?'(비싼 편)':prem<-3?'(싼 편)':'(비슷)'}`:'비교 단지 부족')}${kv('전세가율·갭',jr!=null?jr.toFixed(0)+'%':'-',jr!=null?'갭 약 '+fmtS(s.last*(1-s.jr)):'')}</div>
     <div class="lab-2 mt"><div><span class="label">가치 점수 7가지</span>${F.map(x=>`<div style="margin:9px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><b>${x.k}</b><span style="color:${gradeOf(x.v)[1]};font-weight:800">${Math.round(x.v)}점</span></div>${bar(x.v,gradeOf(x.v)[1])}<small style="color:var(--sub)">${x.why}</small></div>`).join('')}</div>
       <div><span class="label">👍 이 단지의 강점</span><ul class="vx-ul">${good.map(t=>`<li>${esc(t)}</li>`).join('')||'<li>눈에 띄는 강점 신호가 아직 없어요.</li>'}</ul>
@@ -1636,17 +1631,29 @@ async value(){
     <div class="lab-tbl"><table class="tr"><tr><th>단지</th><th>거리</th><th>최근 거래가</th><th>평당</th><th>고점 대비</th></tr>
       <tr style="background:#fff4f5"><td><b>${esc(c.name)}</b> <small>(이 단지)</small></td><td>-</td><td><b>${fmtS(s.last)}</b></td><td><b>${py(s.ppa).toLocaleString()}만</b></td><td>${s.drop!=null?pct(s.drop):'-'}</td></tr>
       ${comps.map(({c:x,s:t,km})=>cxRow(x,`<td>${km!=null&&km<99?km.toFixed(1)+'km':'-'}</td><td>${fmtS(t.last)}</td><td class="${t.ppa>s.ppa?'up':'down'}">${py(t.ppa).toLocaleString()}만</td><td>${t.drop!=null?pct(t.drop):'-'}</td>`)).join('')||'<tr><td colspan="5" class="empty">조건에 맞는 비교 단지가 없어요.</td></tr>'}</table></div>
-    <div class="lab-2 mt"><div>${mapBox(320)}</div><div><span class="label">동네 환경 (${esc(k)})</span>
+    <div class="lab-2 mt">${inline?'':`<div>${mapBox(320)}</div>`}<div><span class="label">동네 환경 (${esc(k)})</span>
       ${P?`<div class="td-row"><span class="a">🏫 학교</span><span class="b">${P.school!=null?P.school+'곳':'-'}</span></div><div class="td-row"><span class="a">📚 학원</span><span class="b">${P.acad!=null?P.acad.toLocaleString()+'곳':'-'}</span></div><div class="td-row"><span class="a">🏥 병원·의원</span><span class="b">${P.clinic!=null?P.clinic.toLocaleString()+'곳':'-'}</span></div><div class="td-row"><span class="a">🏪 상가 업소</span><span class="b">${P.store!=null?P.store.toLocaleString()+'곳':'-'}</span></div><div class="td-row"><span class="a">⚱️ 화장·봉안시설</span><span class="b">${P.avoid!=null?P.avoid+'곳':'-'}</span></div>`:'<div class="empty">동네 시설 자료가 없어요.</div>'}
       <div class="td-row"><span class="a">🏗️ 앞으로 2년 입주</span><span class="b">${fut!=null?fut.toLocaleString()+'세대':'-'}</span></div>
       <div class="td-row"><span class="a">🚆 교통 호재</span><span class="b" style="white-space:normal;text-align:right">${tr.length?tr.map(t=>esc(t.n)).join(', '):'정리된 호재 없음'}</span></div>
       <div class="td-row"><span class="a">🚦 동네 신호등</span><span class="b" style="color:${sig?sig.lv.c:'inherit'}">${sig?sig.lv.e+' '+sig.lv.t:'-'}</span></div></div></div>`,
     '국토교통부 실거래가(2015년~)로 계산했어요. 가치 점수는 입지·동네 위상·상승력·하방 안정성·환금성·연식·동네 흐름을 0~100점으로 매겨 평균 낸 참고 지표이고, 추정 적정가는 비슷한 주변 단지의 평당 중위가로 환산한 값이에요. 층·향·동·리모델링 여부는 반영되지 않으니 현장 임장과 함께 보세요. 투자 권유가 아닙니다.');
-  bindVxPicker();
-  document.querySelectorAll('[data-golab]').forEach(b=>b.onclick=()=>{ if(b.dataset.reg){ LAB.reg=b.dataset.reg; LAB.sig=b.dataset.reg; LAB.sido=b.dataset.reg.split(' ')[0]; LAB.gu=''; } LAB.tab=b.dataset.golab; renderLab(); });
-  const sh=$('vxShare'); if(sh) sh.onclick=()=>{ const t=`🏷️ [손품협회] ${c.name} 가치 리포트 ${gr}등급(${score}점)\n${location.origin}/apt/${c.id}?s=a\n\n최근 ${fmtS(s.last)} · 추정 적정가 ${fair?fmtS(fair):'-'} · 동네 ${regRank}위/${regL.length}곳`; (navigator.clipboard&&window.isSecureContext?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('리포트 요약을 복사했어요!')).catch(()=>prompt('아래 내용을 복사하세요',t)); };
+  if(!inline) bindVxPicker();
+  box.querySelectorAll('[data-golab]').forEach(b=>b.onclick=()=>{ if(b.dataset.reg){ LAB.reg=b.dataset.reg; LAB.sig=b.dataset.reg; LAB.sido=b.dataset.reg.split(' ')[0]; LAB.gu=''; } LAB.tab=b.dataset.golab; if(inline) go('lab'); else renderLab(); });
+  const sh=box.querySelector('#vxShare'); if(sh) sh.onclick=()=>{ const t=`🏷️ [손품협회] ${c.name} 가치 리포트 ${gr}등급(${score}점)\n${location.origin}/apt/${c.id}?s=a\n\n최근 ${fmtS(s.last)} · 추정 적정가 ${fair?fmtS(fair):'-'} · 동네 ${regRank}위/${regL.length}곳`; (navigator.clipboard&&window.isSecureContext?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('리포트 요약을 복사했어요!')).catch(()=>prompt('아래 내용을 복사하세요',t)); };
+  if(inline) return;
   const pts=[...comps.filter(x=>x.c.geo).map(({c:x,s:t})=>({lat:x.geo[0],lng:x.geo[1],color:'#9aa1ad',r:6,title:`${x.name} ${fmtS(t.last)}`,cx:x.id}))]; if(c.geo) pts.push({lat:c.geo[0],lng:c.geo[1],color:'#e8364a',r:10,title:`${c.name} ${fmtS(s.last)}`,cx:c.id});
   drawDots(pts,'<span><i style="background:#e8364a"></i>이 단지</span><span><i style="background:#9aa1ad"></i>비교 단지</span>');
+}
+Object.assign(VIEWS,{
+async value(){
+  if(window.__VXID!=null){ LAB.vx=window.__VXID; window.__VXID=null; }
+  if(LAB.vx==null&&typeof curCx!=='undefined'&&CX[curCx]) LAB.vx=curCx;
+  let c=LAB.vx!=null?(CX[LAB.vx]&&CX[LAB.vx].id===LAB.vx?CX[LAB.vx]:CX.find(x=>x.id===LAB.vx)):null;
+  if(!c){ $('labBody').innerHTML=card('🏷️ 단지 가치 리포트',vxPicker(null)+`<div class="empty" style="padding:40px 10px">사고 싶은 아파트 이름을 넣으면 <b>입지·가격 위치·적정가·상승력·전세·동네 환경</b>을 한 페이지로 분석해 드려요.</div>
+      <div class="hmore">${CX.filter(x=>x.cnt>=40).sort((a,b)=>b.cnt-a.cnt).slice(0,10).map(x=>`<span data-vx="${x.id}">${esc(x.name)}</span>`).join('')}</div>`,'');
+    bindVxPicker(); document.querySelectorAll('[data-vx]').forEach(b=>b.onclick=()=>{ LAB.vx=+b.dataset.vx; renderLab(); }); return; }
+  await vxReport(c,$('labBody'),false);
+
 },
 });
 
