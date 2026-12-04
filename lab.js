@@ -1657,6 +1657,34 @@ async value(){
 },
 });
 
+
+/* 지도용: 단지마다 가치 등급 (리포트와 같은 공식) */
+const VXC={}, VXS={}, VXR={}, VXSIG={};
+function vxCalc(c,d,X){
+  if(VXC[c.id]) return VXC[c.id]; const s=sum(c); if(!s||!s.last||!s.ppa) return null;
+  const k=regOf(c), Y=new Date().getFullYear(), age=Y-c.built;
+  if(!VXS[c.sido]) VXS[c.sido]=CX.filter(x=>x.sido===c.sido).map(x=>sum(x)).filter(t=>t&&t.ppa).map(t=>t.ppa);
+  if(!VXR[k]){ const L=CX.filter(x=>regOf(x)===k).map(x=>({x,t:sum(x)})).filter(o=>o.t&&o.t.ppa); VXR[k]={ppa:L.map(o=>o.t.ppa),cnt:L.map(o=>o.x.cnt)}; }
+  const sp=VXS[c.sido], R=VXR[k];
+  const pSido=pctRank(sp,s.ppa), regRank=R.ppa.filter(v=>v>s.ppa).length+1, pCnt=pctRank(R.cnt,c.cnt);
+  const ser=d&&d.s||[]; const c36=ser.length>=37&&ser[ser.length-37][1]?(ser[ser.length-1][1]/ser[ser.length-37][1]-1)*100:null; const r36=idxChg(k,36);
+  const out=c36!=null&&r36!=null?c36-r36:null; const jr=s.jr!=null?s.jr*100:null;
+  if(!(k in VXSIG)) VXSIG[k]=(typeof signalOf==='function'&&X)?signalOf(k,X):null; const sig=VXSIG[k];
+  const v=[pSido,R.ppa.length?100-(regRank-1)/R.ppa.length*100:50,out==null?50:Math.max(0,Math.min(100,50+out*2.5)),
+    Math.max(0,Math.min(100,(s.drop!=null?100+s.drop*3:60)*0.6+(jr!=null?Math.min(100,jr*1.4):50)*0.4)),pCnt==null?50:pCnt,
+    age<=5?95:age<=10?82:age<=15?66:age<=22?52:age<=29?45:62];
+  if(sig) v.push(Math.max(0,Math.min(100,50+sig.sc*12)));
+  const score=Math.round(v.reduce((a,b)=>a+b,0)/v.length); const [gr,gc]=gradeOf(score);
+  return VXC[c.id]={score,gr,gc};
+}
+window.vxGrades=async function(list){
+  try{ await loadBase(); }catch(e){ return {}; }
+  const X=await loadExtra(); const by={}; list.forEach(c=>{ const k=regOf(c); (by[k]=by[k]||[]).push(c); });
+  const out={};
+  for(const [k,cs] of Object.entries(by)){ const D=(await loadCx(k))||{}; cs.forEach(c=>{ const r=vxCalc(c,D[c.id],X); if(r) out[c.id]=r; }); }
+  return out;
+};
+
 // index.html 이 먼저 화면을 열었으면 여기서 이어 그립니다
 if(typeof cur!=='undefined'){ if(cur==='lab') renderLab(); if(cur==='today') renderToday(); if(cur==='detail'&&typeof curCx!=='undefined'&&CX[curCx]) window.labDetail(CX[curCx]); }
 })();
