@@ -194,6 +194,11 @@ def main():
         try:
             meta = json.load(open(rj, encoding="utf-8"))
             fresh = (dt.date.today() - dt.date.fromisoformat(meta["updated"])).days < 6
+            n_cx = len(re.search(r"complexes: `(.*?)`", open("data.js", encoding="utf-8").read(), re.S).group(1).strip().split("\n"))
+            n_sum = len((json.load(open(f"{OUT}/cxsum.json", encoding="utf-8")).get("c") or {})) if os.path.exists(f"{OUT}/cxsum.json") else 0
+            if n_cx > n_sum + 100:
+                print(f"data.js 단지 {n_cx:,}곳 > 요약 {n_sum:,}곳 → 새 단지까지 다시 만듭니다", flush=True)
+                fresh = False
             if fresh and "전국" in meta.get("R", {}):
                 print("이번 주 자료가 이미 있어 건너뜁니다.", flush=True)
                 open("skip.flag", "w").write("1")
