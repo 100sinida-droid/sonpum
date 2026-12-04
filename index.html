@@ -920,7 +920,7 @@ function renderHome(){
 
 let MAP=null, LAYER=null, KMAP=null, KCL=null, KIW=null, KTRY=false;
 function popupHTML(c,dark){ const sub=dark?'#9a9aab':'#666', link=dark?'#ff8a95':'#e8364a';
-  return `<div style="padding:10px 12px;min-width:190px;font-family:Pretendard,sans-serif;line-height:1.5"><b style="font-size:14px">${esc(c.name)}</b><br><span style="color:${sub};font-size:12px">${esc(c.loc)} · ${c.built}년 · 영상 ${c.videos.length}편</span><br>${c.series.length?`<span style="font-size:12.5px">${c.band}㎡ 최근 중위 <b>${fmt(c.series[c.series.length-1].p)}</b></span><br>`:''}<a href="#" data-cx="${c.id}" style="color:${link};font-weight:700;font-size:13px">임장 들어가기 ›</a></div>`; }
+  return `<div style="padding:10px 12px;min-width:190px;font-family:Pretendard,sans-serif;line-height:1.5"><b style="font-size:14px">${esc(c.name)}</b><br><span style="color:${sub};font-size:12px">${esc(c.loc)} · ${c.built}년 · 영상 ${c.videos.length}편</span><br>${c.series.length?`<span style="font-size:12.5px">${c.band}㎡ 최근 중위 <b>${fmt(c.series[c.series.length-1].p)}</b></span><br>`:''}<a href="#" data-cx="${c.id}" style="color:${link};font-weight:700;font-size:13px">단지 정보·가치 리포트 보기 ›</a></div>`; }
 function dotColor(c){ return field(c.id)?'#3ddc97':stamped(c.id)?'#ff4d5e':c.videos.length?'#8b7cf0':'#7a7a8c'; }
 function mapJump(){ const el=$('mapJump'); if(!el||el.dataset.on) return; el.dataset.on=1;
   el.innerHTML=['전체',...SIDOS].map(x=>`<button class="chip" data-j="${x}">${x}</button>`).join('');
