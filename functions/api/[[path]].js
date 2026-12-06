@@ -67,6 +67,7 @@ async function sha(t) {
 }
 
 let ready = false;
+let ADMIN_CACHE = {}, STATS_CACHE = null; // 같은 숫자를 잠깐 기억해 두어 D1 읽기를 줄입니다
 async function init(db) {
   if (ready) return;
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
@@ -79,6 +80,8 @@ async function init(db) {
   }
   try { await db.prepare('CREATE INDEX IF NOT EXISTS idx_events_sid ON events (sid)').run(); } catch (e) {}
   try { await db.prepare('CREATE INDEX IF NOT EXISTS idx_events_ts ON events (ts)').run(); } catch (e) {}
+  try { await db.prepare('CREATE INDEX IF NOT EXISTS idx_chat_created ON chat (created)').run(); } catch (e) {}
+  try { await db.prepare('CREATE INDEX IF NOT EXISTS idx_members_first ON members (first_day)').run(); } catch (e) {}
   ready = true;
 }
 
@@ -207,6 +210,7 @@ export async function onRequest(ctx) {
     return json({ ok: true });
   }
   if (path === 'stats') {
+    if (STATS_CACHE && now - STATS_CACHE.at < 60e3) return json(STATS_CACHE.data);
     const since = now - 5 * 60e3;
     const [m, tm, tv, tp, tc, on] = await db.batch([
       db.prepare(`SELECT COUNT(*) n FROM members WHERE vid NOT IN ${EXV}`),
@@ -216,8 +220,10 @@ export async function onRequest(ctx) {
       db.prepare('SELECT COUNT(*) n FROM chat WHERE created > ?').bind(now - 24 * 3600e3),
       db.prepare('SELECT COUNT(DISTINCT vid) n FROM chat WHERE created > ?').bind(since),
     ]);
-    return json({ members: m.results[0].n, todayMembers: tm.results[0].n, todayVisitors: tv.results[0].n,
-      posts: tp.results[0].n, chat24h: tc.results[0].n, chatting: on.results[0].n, day });
+    const data = { members: m.results[0].n, todayMembers: tm.results[0].n, todayVisitors: tv.results[0].n,
+      posts: tp.results[0].n, chat24h: tc.results[0].n, chatting: on.results[0].n, day };
+    STATS_CACHE = { at: now, data };
+    return json(data);
   }
 
   // ── 방문·행동 기록 (관리자 통계용)
@@ -296,17 +302,13 @@ export async function onRequest(ctx) {
   if (path === 'admin/stats') {
     if (!admin) return err('권한 없음', 403);
     const days = Math.min(365, Math.max(1, Number(url.searchParams.get('days') || 7)));
+    // 같은 기간 통계는 2분 동안 다시 계산하지 않습니다 (D1 읽기 한도 절약)
+    const ck = 'stats:' + days, hit = ADMIN_CACHE[ck];
+    if (hit && now - hit.at < 120e3 && !url.searchParams.get('fresh')) return json(hit.data);
     const from = kstDay(now - (days - 1) * 86400e3), yday = kstDay(now - 86400e3);
     const q = (sql, ...a) => db.prepare(sql).bind(...a);
-    const top = (type, n = 15, col = 'target') => q(`SELECT ${col} k, COUNT(*) n FROM events WHERE day >= ? AND type = ? AND ${col} != '' GROUP BY ${col} ORDER BY n DESC LIMIT ${n}`, from, type);
+    // ① 작은 표·인덱스로 바로 끝나는 것들
     const r = await db.batch([
-      q(`SELECT COUNT(DISTINCT vid) v, SUM(type IN ('view','page')) pv FROM events WHERE day = ?`, day),
-      q(`SELECT COUNT(DISTINCT vid) v, SUM(type IN ('view','page')) pv FROM events WHERE day = ?`, yday),
-      q(`SELECT day, COUNT(DISTINCT vid) v, SUM(type IN ('view','page')) pv, SUM(type='play') play, SUM(type='game') game, SUM(type='cx') cx FROM events WHERE day >= ? GROUP BY day ORDER BY day`, from),
-      top('cx'), top('play'), top('view'), top('game'), top('search'),
-      q(`SELECT ref k, COUNT(DISTINCT vid) n FROM events WHERE day >= ? AND type = 'visit' GROUP BY ref ORDER BY n DESC LIMIT 12`, from),
-      q(`SELECT device k, COUNT(DISTINCT vid) n FROM events WHERE day >= ? AND type = 'visit' GROUP BY device ORDER BY n DESC`, from),
-      q(`SELECT CAST(((ts / 3600000) + 9) % 24 AS INTEGER) h, COUNT(*) n FROM events WHERE day >= ? AND type IN ('view','page') GROUP BY h ORDER BY h`, from),
       q(`SELECT ts, type, target, extra FROM events ORDER BY id DESC LIMIT 40`),
       q(`SELECT COUNT(*) n FROM members WHERE vid NOT IN ${EXV}`),
       q(`SELECT COUNT(*) n FROM members WHERE first_day >= ? AND vid NOT IN ${EXV}`, from),
@@ -314,81 +316,85 @@ export async function onRequest(ctx) {
       q(`SELECT kind, COUNT(*) n FROM excluded GROUP BY kind`),
       q(`SELECT id, cat, nick, title, created, comments, hidden FROM posts ORDER BY id DESC LIMIT 15`),
       q(`SELECT id, room, nick, body, created, hidden FROM chat ORDER BY id DESC LIMIT 20`),
-    ]);
-    const t0 = Date.parse(from + 'T00:00:00+09:00');
-    const S = `sid IS NOT NULL AND sid != ''`;
-    // 예전 방문 기록에 유입 채널 채우기 (주소·브라우저로 다시 분류)
-    try {
-      const old = (await q(`SELECT DISTINCT ref, browser FROM events WHERE type = 'visit' AND ch IS NULL LIMIT 300`).all()).results;
-      if (old.length) await db.batch(old.map((x) => q(`UPDATE events SET ch = ? WHERE type = 'visit' AND ch IS NULL AND ref IS ? AND browser IS ?`,
-        channelOf(x.ref, '', x.browser === '카카오톡' ? 'KAKAOTALK' : x.browser === '네이버앱' ? 'NAVER(inapp' : x.browser === '다음앱' ? 'DaumApps' : ''), x.ref, x.browser)));
-    } catch (e) {}
-    const r3 = await db.batch([
-      q(`SELECT ch k, COUNT(DISTINCT vid) n FROM events WHERE day >= ? AND type = 'visit' AND ch IS NOT NULL GROUP BY ch ORDER BY n DESC`, from),
-      q(`SELECT ch, kw, COUNT(DISTINCT vid) n, MAX(ts) last FROM events WHERE day >= ? AND type = 'visit' AND kw IS NOT NULL AND kw != '' GROUP BY ch, kw ORDER BY n DESC, last DESC LIMIT 60`, from),
-      q(`SELECT ch, ref || extra k, COUNT(DISTINCT vid) n FROM events WHERE day >= ? AND type = 'visit' AND extra IS NOT NULL AND extra != '' AND ch NOT LIKE '검색|%' AND ch NOT LIKE '직접|%' GROUP BY ch, k ORDER BY n DESC LIMIT 30`, from),
-      q(`SELECT day, substr(ch, 1, instr(ch, '|') - 1) g, COUNT(DISTINCT vid) n FROM events WHERE day >= ? AND type = 'visit' AND ch IS NOT NULL GROUP BY day, g ORDER BY day`, from),
-    ]);
-    const r2 = await db.batch([
-      // 18 지금 접속 중(5분)
       q(`SELECT COUNT(DISTINCT vid) n FROM events WHERE ts > ?`, now - 5 * 60e3),
-      // 19 세션 요약
-      q(`SELECT COUNT(*) sessions, SUM(v) views, SUM(CASE WHEN v <= 1 THEN 1 ELSE 0 END) bounce, SUM(d) dur FROM (SELECT sid, SUM(type IN ('view','page')) v, SUM(COALESCE(dur,0)) d FROM events WHERE day >= ? AND ${S} GROUP BY sid)`, from),
-      // 20 신규·재방문 방문자
-      q(`SELECT SUM(CASE WHEN f >= ? THEN 1 ELSE 0 END) fresh, COUNT(*) total FROM (SELECT vid, MIN(day) f FROM events WHERE vid IN (SELECT DISTINCT vid FROM events WHERE day >= ?) GROUP BY vid)`, from, from),
-      // 21 지역(시도) 22 도시
-      q(`SELECT region k, COUNT(DISTINCT vid) n FROM events WHERE day >= ? AND region != '' AND region IS NOT NULL GROUP BY region ORDER BY n DESC LIMIT 20`, from),
-      q(`SELECT region || ' ' || city k, COUNT(DISTINCT vid) n FROM events WHERE day >= ? AND city != '' AND city IS NOT NULL GROUP BY k ORDER BY n DESC LIMIT 20`, from),
-      // 23 운영체제 24 브라우저
-      q(`SELECT os k, COUNT(DISTINCT vid) n FROM events WHERE day >= ? AND os IS NOT NULL AND os != '' GROUP BY os ORDER BY n DESC`, from),
-      q(`SELECT browser k, COUNT(DISTINCT vid) n FROM events WHERE day >= ? AND browser IS NOT NULL AND browser != '' GROUP BY browser ORDER BY n DESC`, from),
-      // 25 검색 유입 키워드
-      q(`SELECT kw k, COUNT(*) n FROM events WHERE day >= ? AND type = 'visit' AND kw IS NOT NULL AND kw != '' GROUP BY kw ORDER BY n DESC LIMIT 30`, from),
-      // 26 첫 방문 페이지(랜딩)
-      q(`SELECT target k, COUNT(*) n FROM events WHERE day >= ? AND type = 'visit' AND target != '' GROUP BY target ORDER BY n DESC LIMIT 20`, from),
-      // 27 검색용 페이지(단지·구별) 조회
-      q(`SELECT target k, COUNT(*) n FROM events WHERE day >= ? AND type = 'page' GROUP BY target ORDER BY n DESC LIMIT 20`, from),
-      // 28 마지막으로 본 화면(이탈)
-      q(`SELECT e.target k, COUNT(*) n FROM events e JOIN (SELECT sid, MAX(id) mid FROM events WHERE day >= ? AND ${S} AND type IN ('view','page') GROUP BY sid) l ON e.id = l.mid GROUP BY e.target ORDER BY n DESC LIMIT 15`, from),
-      // 29 머문 시간 많은 화면
-      q(`SELECT target k, SUM(dur) n FROM events WHERE day >= ? AND type = 'leave' AND dur > 0 GROUP BY target ORDER BY n DESC LIMIT 15`, from),
-      // 30 요일×시간
-      q(`SELECT CAST(strftime('%w', (ts / 1000) + 9 * 3600, 'unixepoch') AS INTEGER) w, CAST(((ts / 3600000) + 9) % 24 AS INTEGER) h, COUNT(*) n FROM events WHERE day >= ? AND type IN ('view','page') GROUP BY w, h`, from),
-      // 31 일별 세션·신규·머문 시간
-      q(`SELECT day, COUNT(DISTINCT sid) s, SUM(COALESCE(dur,0)) d FROM events WHERE day >= ? AND ${S} GROUP BY day`, from),
-      q(`SELECT f day, COUNT(*) n FROM (SELECT vid, MIN(day) f FROM events GROUP BY vid) WHERE f >= ? GROUP BY f`, from),
-      // 33 최근 방문(세션) 40개
-      q(`SELECT sid, MIN(ts) t0, MAX(ts) t1, MAX(region) region, MAX(city) city, MAX(device) device, MAX(os) os, MAX(browser) browser, MAX(ref) ref, MAX(kw) kw, MAX(ch) ch, SUM(type IN ('view','page')) v, SUM(COALESCE(dur,0)) d, MAX(nick) nick
-         FROM (SELECT e.*, m.nick FROM events e LEFT JOIN members m ON m.vid = e.vid WHERE e.ts >= ? AND ${S.replace(/sid/g, 'e.sid')}) GROUP BY sid ORDER BY t1 DESC LIMIT 40`, t0),
-      // 34 단지 페이지에서 쓴 글
-      q(`SELECT cx k, COUNT(*) n FROM posts WHERE created >= ? AND cx IS NOT NULL AND hidden = 0 GROUP BY cx ORDER BY n DESC LIMIT 15`, t0),
-      // 35 놀이별 시작 수(게임 결과 포함)
-      q(`SELECT target || CASE WHEN extra != '' THEN ' · ' || extra ELSE '' END k, COUNT(*) n FROM events WHERE day >= ? AND type = 'out' GROUP BY k ORDER BY n DESC LIMIT 15`, from),
+      q(`SELECT vid, nick, first_day FROM members WHERE vid NOT IN ${EXV}`),
+      q(`SELECT cx k, COUNT(*) n FROM posts WHERE created >= ? AND cx IS NOT NULL AND hidden = 0 GROUP BY cx ORDER BY n DESC LIMIT 15`, Date.parse(from + 'T00:00:00+09:00')),
     ]);
-    const rr = (i) => r2[i - 18].results;
-    const sids = rr(33).map((x) => x.sid);
-    let paths = {};
-    if (sids.length) {
-      const pr = (await db.prepare(`SELECT sid, type, target FROM events WHERE sid IN (${sids.map(() => '?').join(',')}) AND type IN ('visit','view','page','cx','play','game','search','out') ORDER BY id`).bind(...sids).all()).results;
-      pr.forEach((x) => { (paths[x.sid] = paths[x.sid] || []).push([x.type, x.target]); });
-    }
-    const sess = rr(19)[0] || {};
-    const dailyS = Object.fromEntries(rr(31).map((x) => [x.day, x])), dailyN = Object.fromEntries(rr(32).map((x) => [x.day, x.n]));
     const rows = (i) => r[i].results;
-    return json({
-      days, from, today: { ...rows(0)[0] }, yesterday: { ...rows(1)[0] }, daily: rows(2),
-      topCx: rows(3), topVideos: rows(4), topViews: rows(5), games: rows(6), searches: rows(7),
-      refs: rows(8), devices: rows(9), hours: rows(10), recent: rows(11),
-      members: rows(12)[0].n, newMembers: rows(13)[0].n, community: rows(14)[0],
-      posts: rows(16), chats: rows(17),
-      excluded: Object.fromEntries(rows(15).map((x) => [x.kind, x.n])),
-      live: rr(18)[0].n, sessions: { n: sess.sessions || 0, views: sess.views || 0, bounce: sess.bounce || 0, dur: sess.dur || 0 },
-      visitors: rr(20)[0] || {}, regions: rr(21), cities: rr(22), oses: rr(23), browsers: rr(24), keywords: rr(25),
-      landings: rr(26), pages: rr(27), exits: rr(28), dwell: rr(29), heat: rr(30),
-      dailyX: rows(2).map((x) => ({ day: x.day, s: (dailyS[x.day] || {}).s || 0, dur: (dailyS[x.day] || {}).d || 0, fresh: dailyN[x.day] || 0 })),
-      sessionsList: rr(33).map((x) => ({ ...x, path: (paths[x.sid] || []).slice(0, 40) })), cxPosts: rr(34), outs: rr(35),
-      chans: r3[0].results, chKw: r3[1].results, chPages: r3[2].results, chDaily: r3[3].results,
-    });
+    // ② 기간 기록은 한 번만 읽어서 여기서 모두 셉니다 (예전엔 같은 표를 40번 넘게 읽었어요)
+    const minDay = yday < from ? yday : from;
+    const E = (await q(`SELECT id, day, ts, vid, type, target, extra, ref, device, sid, region, city, os, browser, kw, dur, ch FROM events WHERE day >= ? ORDER BY id`, minDay).all()).results;
+    const M = rows(8), NICK = {}, FIRST = {};
+    M.forEach((m) => { NICK[m.vid] = m.nick; FIRST[m.vid] = m.first_day; });
+    const isV = (e) => e.type === 'view' || e.type === 'page';
+    const ne = (x) => x != null && x !== '';
+    const grp = (list, keyFn, valFn) => { const o = new Map(); for (const e of list) { const k = keyFn(e); if (k === undefined) continue; let a = o.get(k); if (!a) { a = valFn ? valFn() : { n: 0 }; o.set(k, a); } a.e = e; a.add ? a.add(e) : a.n++; } return o; };
+    const cnt = (list, keyFn, lim) => [...grp(list, keyFn)].map(([k, a]) => ({ k, n: a.n })).sort((a, b) => b.n - a.n).slice(0, lim || 1e9);
+    const dvid = (list, keyFn, lim) => { const o = new Map(); for (const e of list) { const k = keyFn(e); if (k === undefined || e.vid == null) continue; (o.get(k) || o.set(k, new Set()).get(k)).add(e.vid); } return [...o].map(([k, set]) => ({ k, n: set.size })).sort((a, b) => b.n - a.n).slice(0, lim || 1e9); };
+    const R = E.filter((e) => e.day >= from), VIS = R.filter((e) => e.type === 'visit');
+    const dayStat = (d) => { const x = E.filter((e) => e.day === d); return { v: new Set(x.filter((e) => e.vid != null).map((e) => e.vid)).size, pv: x.filter(isV).length }; };
+    const daily = [...new Set(R.map((e) => e.day))].sort().map((d) => { const x = R.filter((e) => e.day === d);
+      return { day: d, v: new Set(x.filter((e) => e.vid != null).map((e) => e.vid)).size, pv: x.filter(isV).length, play: x.filter((e) => e.type === 'play').length, game: x.filter((e) => e.type === 'game').length, cx: x.filter((e) => e.type === 'cx').length }; });
+    const top = (type, n = 15) => cnt(R.filter((e) => e.type === type && ne(e.target)), (e) => e.target, n);
+    const hourOf = (ts) => (Math.floor(ts / 3600000) + 9) % 24;
+    const hours = cnt(R.filter(isV), (e) => hourOf(e.ts)).map((x) => ({ h: x.k, n: x.n })).sort((a, b) => a.h - b.h);
+    // 세션
+    const SS = R.filter((e) => ne(e.sid)), sesMap = new Map();
+    for (const e of SS) { let a = sesMap.get(e.sid); if (!a) { a = { v: 0, d: 0, lastV: null }; sesMap.set(e.sid, a); } if (isV(e)) { a.v++; a.lastV = e; } a.d += e.dur || 0; }
+    const sesArr = [...sesMap.values()];
+    const sess = { sessions: sesArr.length, views: sesArr.reduce((t, a) => t + a.v, 0), bounce: sesArr.filter((a) => a.v <= 1).length, dur: sesArr.reduce((t, a) => t + a.d, 0) };
+    const exits = cnt(sesArr.filter((a) => a.lastV), (a) => a.lastV.target, 15);
+    // 신규·재방문 (처음 온 날은 회원 표의 first_day 기준)
+    const vids = new Set(R.filter((e) => e.vid != null).map((e) => e.vid));
+    const visitors = { fresh: [...vids].filter((v) => !FIRST[v] || FIRST[v] >= from).length, total: vids.size };
+    const dailyN = {}; M.forEach((m) => { if (m.first_day >= from) dailyN[m.first_day] = (dailyN[m.first_day] || 0) + 1; });
+    const dailyS = {}; for (const e of SS) { const a = dailyS[e.day] || (dailyS[e.day] = { s: new Set(), d: 0 }); a.s.add(e.sid); a.d += e.dur || 0; }
+    const heatM = new Map(); for (const e of R.filter(isV)) { const w = new Date((Math.floor(e.ts / 1000) + 9 * 3600) * 1000).getUTCDay(), h = hourOf(e.ts), k = w + ':' + h; heatM.set(k, (heatM.get(k) || 0) + 1); }
+    const heat = [...heatM].map(([k, n]) => ({ w: +k.split(':')[0], h: +k.split(':')[1], n }));
+    const dwell = [...grp(R.filter((e) => e.type === 'leave' && e.dur > 0), (e) => e.target, () => ({ n: 0, add(e) { this.n += e.dur; } }))].map(([k, a]) => ({ k, n: a.n })).sort((a, b) => b.n - a.n).slice(0, 15);
+    // 최근 방문 40개와 이동 경로
+    const t0 = Date.parse(from + 'T00:00:00+09:00');
+    const sl = new Map();
+    for (const e of E) { if (e.ts < t0 || !ne(e.sid)) continue; let a = sl.get(e.sid); if (!a) { a = { sid: e.sid, t0: e.ts, t1: e.ts, v: 0, d: 0, path: [] }; sl.set(e.sid, a); }
+      a.t0 = Math.min(a.t0, e.ts); a.t1 = Math.max(a.t1, e.ts); if (isV(e)) a.v++; a.d += e.dur || 0;
+      for (const c of ['region', 'city', 'device', 'os', 'browser', 'ref', 'kw', 'ch']) if (e[c] != null && (a[c] == null || String(e[c]) > String(a[c]))) a[c] = e[c];
+      const nk = NICK[e.vid]; if (nk != null && (a.nick == null || nk > a.nick)) a.nick = nk;
+      if (['visit', 'view', 'page', 'cx', 'play', 'game', 'search', 'out'].includes(e.type) && a.path.length < 40) a.path.push([e.type, e.target]); }
+    const sessionsList = [...sl.values()].sort((a, b) => b.t1 - a.t1).slice(0, 40);
+    // 유입 채널
+    const CHV = VIS.filter((e) => e.ch != null);
+    const chKw = [...grp(VIS.filter((e) => ne(e.kw)), (e) => e.ch + '\u0001' + e.kw, () => ({ s: new Set(), last: 0, add(e) { if (e.vid != null) this.s.add(e.vid); this.last = Math.max(this.last, e.ts); } }))]
+      .map(([k, a]) => ({ ch: k.split('\u0001')[0] === 'null' ? null : k.split('\u0001')[0], kw: k.split('\u0001')[1], n: a.s.size, last: a.last })).sort((a, b) => b.n - a.n || b.last - a.last).slice(0, 60);
+    const chPages = [...grp(VIS.filter((e) => ne(e.extra) && e.ch != null && !e.ch.startsWith('검색|') && !e.ch.startsWith('직접|')), (e) => e.ch + '\u0001' + (e.ref == null ? '' : e.ref + e.extra), () => ({ s: new Set(), add(e) { if (e.vid != null) this.s.add(e.vid); } }))]
+      .map(([k, a]) => ({ ch: k.split('\u0001')[0], k: k.split('\u0001')[1] || null, n: a.s.size })).sort((a, b) => b.n - a.n).slice(0, 30);
+    const chDaily = [...grp(CHV, (e) => e.day + '\u0001' + (e.ch.includes('|') ? e.ch.slice(0, e.ch.indexOf('|')) : ''), () => ({ s: new Set(), add(e) { if (e.vid != null) this.s.add(e.vid); } }))]
+      .map(([k, a]) => ({ day: k.split('\u0001')[0], g: k.split('\u0001')[1], n: a.s.size })).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+    // 예전 방문 기록에 유입 채널 채우기 (채울 게 있을 때만)
+    try {
+      const seen = new Set(), old = [];
+      for (const e of E) { if (e.type !== 'visit' || e.ch != null) continue; const k = (e.ref ?? '') + '\u0001' + (e.browser ?? ''); if (seen.has(k)) continue; seen.add(k); old.push(e); if (old.length >= 50) break; }
+      if (old.length) await db.batch(old.map((x) => q(`UPDATE events SET ch = ? WHERE day >= ? AND type = 'visit' AND ch IS NULL AND ref IS ? AND browser IS ?`,
+        channelOf(x.ref, '', x.browser === '카카오톡' ? 'KAKAOTALK' : x.browser === '네이버앱' ? 'NAVER(inapp' : x.browser === '다음앱' ? 'DaumApps' : '') || '직접|주소 입력·즐겨찾기', minDay, x.ref, x.browser)));
+    } catch (e) {}
+    const data = {
+      days, from, today: dayStat(kstDay(now)), yesterday: dayStat(yday), daily,
+      topCx: top('cx'), topVideos: top('play'), topViews: top('view'), games: top('game'), searches: top('search'),
+      refs: dvid(VIS, (e) => e.ref, 12), devices: dvid(VIS, (e) => e.device), hours, recent: rows(0),
+      members: rows(1)[0].n, newMembers: rows(2)[0].n, community: rows(3)[0],
+      posts: rows(5), chats: rows(6),
+      excluded: Object.fromEntries(rows(4).map((x) => [x.kind, x.n])),
+      live: rows(7)[0].n, sessions: { n: sess.sessions, views: sess.views, bounce: sess.bounce, dur: sess.dur },
+      visitors, regions: dvid(R.filter((e) => ne(e.region)), (e) => e.region, 20), cities: dvid(R.filter((e) => ne(e.city) && e.region != null), (e) => e.region + ' ' + e.city, 20),
+      oses: dvid(R.filter((e) => ne(e.os)), (e) => e.os), browsers: dvid(R.filter((e) => ne(e.browser)), (e) => e.browser),
+      keywords: cnt(VIS.filter((e) => ne(e.kw)), (e) => e.kw, 30),
+      landings: cnt(VIS.filter((e) => ne(e.target)), (e) => e.target, 20), pages: cnt(R.filter((e) => e.type === 'page'), (e) => e.target, 20),
+      exits, dwell, heat,
+      dailyX: daily.map((x) => ({ day: x.day, s: dailyS[x.day] ? dailyS[x.day].s.size : 0, dur: dailyS[x.day] ? dailyS[x.day].d : 0, fresh: dailyN[x.day] || 0 })),
+      sessionsList, cxPosts: rows(9), outs: cnt(R.filter((e) => e.type === 'out' && e.target != null), (e) => e.target + (ne(e.extra) ? ' · ' + e.extra : ''), 15),
+      chans: dvid(CHV, (e) => e.ch), chKw, chPages, chDaily,
+    };
+    ADMIN_CACHE[ck] = { at: now, data };
+    return json(data);
   }
   m0 = path.match(/^admin\/(posts|chat)\/(\d+)\/(hide|show)$/);
   if (m0 && method === 'POST') {
