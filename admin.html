@@ -266,7 +266,7 @@ function draw(){
   document.querySelectorAll('[data-mod]').forEach(b=>b.onclick=async()=>{ if(DEMO) return; try{ await api('admin/'+b.dataset.mod,{method:'POST'}); load(); }catch(e){ alert(e.message); } });
 }
 load();
-setInterval(()=>{ if(!DEMO&&TOKEN&&!document.hidden&&DATA) api('admin/stats?days='+DAYS).then(x=>{ DATA=x; const y=scrollY; draw(); scrollTo(0,y); }).catch(()=>{}); },60000);
+setInterval(()=>{ if(!DEMO&&TOKEN&&!document.hidden&&DATA) api('admin/stats?days='+DAYS).then(x=>{ DATA=x; const y=scrollY; draw(); scrollTo(0,y); }).catch(()=>{}); },600000);
 }
 
 async function loadInq(){ let r; try{ r=await api('admin/inquiries'); }catch(e){ return; }
