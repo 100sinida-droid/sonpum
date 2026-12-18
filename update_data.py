@@ -49,7 +49,7 @@ def fetch_csv(sess, code, name, frm, to):
     last = None
     for attempt in range(4):
         try:
-            r = sess.post(f"{BASE}/pt/xls/ptXlsCSVDown.do", data=data, timeout=300)
+            r = sess.post(f"{BASE}/pt/xls/ptXlsCSVDown.do", data=data, timeout=(20, 300))
             r.raise_for_status()
             for enc in ("euc-kr", "cp949", "utf-8"):
                 try:
@@ -218,7 +218,7 @@ def main():
     sess.headers["User-Agent"] = "Mozilla/5.0 (sonpum data updater)"
     for attempt in range(5):
         try:
-            sess.get(f"{BASE}/pt/xls/xls.do?mobileAt=", timeout=60)
+            sess.get(f"{BASE}/pt/xls/xls.do?mobileAt=", timeout=(20, 60))
             break
         except Exception as e:  # noqa: BLE001
             print(f"  국토부 사이트 연결 재시도 {attempt + 1}/5: {e}", flush=True)
