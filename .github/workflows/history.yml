@@ -59,7 +59,7 @@ jobs:
           git add hist/pending.txt
           git diff --cached --quiet && exit 0
           git commit -m "장기 분석 데이터 이어 받는 중"
-          git pull --rebase
+          git pull --rebase -X theirs
           git push
       - run: python build_macro.py
         if: hashFiles('incomplete.flag') == '' && hashFiles('skip.flag') == ''
@@ -74,5 +74,5 @@ jobs:
           git add -A hist
           git diff --cached --quiet && echo "변경 없음" && exit 0
           git commit -m "장기 분석 데이터 갱신 $(date +%F)"
-          git pull --rebase
+          git pull --rebase -X theirs
           git push
