@@ -93,7 +93,7 @@ main{max-width:860px;margin:0 auto;padding:24px 18px 60px}h1{font-size:26px;marg
 ul.links{columns:2;padding-left:18px}ul.links li{break-inside:avoid;margin:3px 0}footer{color:#888;font-size:12.5px;text-align:center;padding:30px 10px}
 @media(max-width:600px){ul.links{columns:1}h1{font-size:22px}}`;
 
-export const NAV = `<nav><a href="/apt/">단지 실거래가</a> <a href="/rank/">아파트 순위</a> <a href="/calc/">부동산 계산기</a> <a href="/today">오늘의 생생정보</a></nav>`;
+export const NAV = `<nav><a href="/apt/">단지 실거래가</a> <a href="/rank/">아파트 순위</a> <a href="/calc/">부동산 계산기</a> <a href="/cheongyak/">청약 일정</a> <a href="/weekly">이번 주 핫이슈</a></nav>`;
 
 // 방문 통계 (기존 /apt 페이지와 같은 기록 방식)
 const TRACK = `<script>(function(){try{if(localStorage.getItem('sonpum_admin'))return;var v=localStorage.getItem('sonpum_vid');if(!v){v=Math.random().toString(36).slice(2,10)+Date.now().toString(36);localStorage.setItem('sonpum_vid',v)}
@@ -111,10 +111,28 @@ export function page({ title, desc, canonical, body, ld, script }) {
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>${CSS}</style>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` : ''}</head>
 <body><header><a href="/">🏠 손품협회</a>${NAV}</header><main>${body}</main>
-<footer>실거래 자료: 국토교통부 실거래가 공개시스템 · 손품협회는 공개 자료를 정리해 보여 주는 서비스이며 투자 권유가 아닙니다.<br><a href="/apt/">전국 아파트 실거래가</a> · <a href="/rank/">아파트 순위</a> · <a href="/calc/">부동산 계산기</a> · <a href="/">손품협회 홈</a></footer>${script || ''}${TRACK}</body></html>`;
+<footer>실거래 자료: 국토교통부 실거래가 공개시스템 · 손품협회는 공개 자료를 정리해 보여 주는 서비스이며 투자 권유가 아닙니다.<br><a href="/apt/">전국 아파트 실거래가</a> · <a href="/rank/">아파트 순위</a> · <a href="/calc/">부동산 계산기</a> · <a href="/cheongyak/">청약 일정·경쟁률</a> · <a href="/weekly">이번 주 핫이슈</a> · <a href="/">손품협회 홈</a></footer>${script || ''}${TRACK}</body></html>`;
 }
 
 export const faqLd = (faq) => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
 export const crumbLd = (origin, items) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: '손품협회', item: origin + '/' }, ...items.map(([n, u], i) => ({ '@type': 'ListItem', position: i + 2, name: n, item: origin + u }))] });
 export const faqHtml = (faq) => `<h2>자주 묻는 질문</h2><div class="box">${faq.map(([q, a]) => `<p><b>Q. ${esc(q)}</b><br>${esc(a)}</p>`).join('')}</div>`;
 export const HTML_HEADERS = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' };
+
+/* 정적 JSON 자료 (hist/*.json) 읽기 — 10분 기억 */
+const JCACHE = {};
+export async function loadJSON(env, request, path) {
+  const c = JCACHE[path];
+  if (c && Date.now() - c.at < 10 * 60 * 1000) return c.v;
+  let v = null;
+  try { const r = await env.ASSETS.fetch(new URL(path, request.url)); if (r.ok) v = await r.json(); } catch (e) { v = null; }
+  JCACHE[path] = { at: Date.now(), v };
+  return v;
+}
+/* 한국 시간 오늘 YYYY-MM-DD */
+export const todayKST = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+export const addDays = (ymd, n) => new Date(Date.parse(ymd + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+export const md = (ymd) => (ymd ? `${+ymd.slice(5, 7)}월 ${+ymd.slice(8, 10)}일` : '');
+export const yymm = (s) => (s && s.length === 6 ? `${s.slice(0, 4)}년 ${+s.slice(4)}월` : s || '');
+/* 그 주의 "몇 월 몇째 주" */
+export function weekName(ymd) { const d = +ymd.slice(8, 10); return `${+ymd.slice(5, 7)}월 ${Math.floor((d - 1) / 7) + 1}주`; }

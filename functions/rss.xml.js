@@ -11,6 +11,8 @@ export async function onRequest({ request, env }) {
   const rise = cx.filter((c) => c.cnt >= 20 && chgOf(c) != null).sort((a, b) => chgOf(b) - chgOf(a))[0];
   const vol = cx.slice().sort((a, b) => b.cnt - a.cnt)[0];
   const items = [
+    [`${M}월 ${D}일 기준 이번 주 부동산 핫이슈`, `${origin}/weekly`, '시도별 1년 상승 1위 아파트, 최근 2주 최고가 거래, 다가오는 청약 접수를 한 페이지에 모았어요.'],
+    [`아파트 청약 일정·경쟁률·줍줍 (${M}월 ${D}일)`, `${origin}/cheongyak/`, '청약홈 공공데이터로 매일 정리하는 청약 접수 일정, 최근 경쟁률 순위, 무순위 공고, 입주 예정 아파트.'],
     [`${M}월 ${D}일 부동산 생생정보`, `${origin}/today`, '오늘의 주간 아파트값, 신고가 단지, 청약 일정, 입주 물량, 미분양, 금리를 한 화면에 모았어요.'],
     [`전국 아파트 1년 상승률 순위 (${up})`, `${origin}/rank/${encodeURIComponent('상승률')}`, rise ? `1위 ${rise.name} ${pct(chgOf(rise))}, 최근 중위가 ${won(lastP(rise))}. 국토교통부 실거래가 기준 TOP 50.` : '국토교통부 실거래가 기준 TOP 50.'],
     [`전국 아파트 거래량 순위 (${up})`, `${origin}/rank/${encodeURIComponent('거래량')}`, vol ? `1위 ${vol.name} 최근 1년 매매 ${vol.cnt}건. 국토교통부 실거래가 기준 TOP 50.` : ''],
