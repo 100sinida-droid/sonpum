@@ -14,7 +14,7 @@ export async function onRequest({ request, env }) {
   urls.push(`${origin}/rank/`, `${origin}/calc/`);
   ['상승률', '하락률', '거래량', '평당가'].forEach((m) => { urls.push(`${origin}/rank/${encodeURIComponent(m)}`); SD.forEach((s) => urls.push(`${origin}/rank/${encodeURIComponent(m)}/${encodeURIComponent(s)}`)); });
   ['취득세-계산기', '중개수수료-계산기', '대출이자-계산기', '평수-계산기'].forEach((c) => urls.push(`${origin}/calc/${encodeURIComponent(c)}`));
-  urls.push(`${origin}/weekly`, `${origin}/cheongyak/`);
+  urls.push(`${origin}/weekly`, `${origin}/quiz`, `${origin}/cheongyak/`);
   ['일정', '경쟁률', '줍줍', '입주'].forEach((c) => urls.push(`${origin}/cheongyak/${encodeURIComponent(c)}`));
   const hubs = urls.length;
   for (let i = 0; i < n; i++) urls.push(`${origin}/apt/${i}`);

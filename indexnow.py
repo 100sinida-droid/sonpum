@@ -25,7 +25,7 @@ def site_urls():
         if g:
             areas.add((c[1] + " " + g).replace(" ", "-"))
     q = lambda t: quote(t, safe="")
-    hubs = [f"{SITE}/", f"{SITE}/today", f"{SITE}/apt/", f"{SITE}/weekly", f"{SITE}/rank/", f"{SITE}/calc/", f"{SITE}/cheongyak/"]
+    hubs = [f"{SITE}/", f"{SITE}/today", f"{SITE}/apt/", f"{SITE}/weekly", f"{SITE}/quiz", f"{SITE}/rank/", f"{SITE}/calc/", f"{SITE}/cheongyak/"]
     hubs += [f"{SITE}/apt/area/{q(a)}" for a in sorted(areas)]
     sd = ["서울", "경기", "인천", "부산", "대구", "광주", "대전", "울산", "세종", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주"]
     for m in ["상승률", "하락률", "거래량", "평당가"]:

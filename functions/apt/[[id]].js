@@ -4,6 +4,42 @@
 import { acqCost, brokerFee, loanPlan, regOf, capLoan, loadPolicy, NAV, CAPITAL } from '../../ssr/common.js';
 
 let CACHE = null;
+// 단지별 2015년부터의 월별 매매·전세 중위가 (hist/cx/<시도-시군구>.json, 지역마다 따로 기억)
+const HIST = new Map();
+async function loadHist(env, request, key) {
+  const h = HIST.get(key);
+  if (h && Date.now() - h.at < 30 * 60 * 1000) return h.v;
+  let v = null;
+  try { const r = await env.ASSETS.fetch(new URL('/hist/cx/' + encodeURIComponent(key.replace(/ /g, '-')) + '.json', request.url)); if (r.ok) v = await r.json(); } catch (e) { v = null; }
+  if (HIST.size > 40) HIST.delete(HIST.keys().next().value);
+  HIST.set(key, { at: Date.now(), v });
+  return v;
+}
+// 10년 시세 흐름: 해마다 월별 중위가의 중앙값, 최고가, 전세
+function histBox(c, h) {
+  if (!h || !h.s || h.s.length < 12) return '';
+  const s = h.s.filter((x) => x[1] > 0);
+  const byY = {};
+  s.forEach(([m, p]) => { (byY['20' + m.slice(0, 2)] = byY['20' + m.slice(0, 2)] || []).push(p); });
+  const medv = (a) => { const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
+  const years = Object.keys(byY).sort();
+  const peak = s.reduce((a, b) => (b[1] > a[1] ? b : a));
+  const lastv = s[s.length - 1];
+  const fromPeak = (lastv[1] - peak[1]) / peak[1] * 100;
+  const y0 = years[0], g = (medv(byY[years[years.length - 1]]) - medv(byY[y0])) / medv(byY[y0]) * 100;
+  // 작은 그래프 (자바스크립트 없이 SVG)
+  const W = 640, Hh = 160, P = 8, mn = Math.min(...s.map((x) => x[1])), mx = Math.max(...s.map((x) => x[1]));
+  const X = (i) => P + i * (W - 2 * P) / Math.max(1, s.length - 1), Y = (v) => Hh - P - (v - mn) / Math.max(1, mx - mn) * (Hh - 2 * P);
+  const line = s.map((x, i) => `${X(i).toFixed(1)},${Y(x[1]).toFixed(1)}`).join(' ');
+  const j = (h.j || []).filter((x) => x[1] > 0), jl = j.length ? j[j.length - 1] : null;
+  const jr = jl && lastv ? jl[1] / lastv[1] * 100 : null;
+  const ymS = (m) => '20' + m.slice(0, 2) + '년 ' + (+m.slice(2)) + '월';
+  return `<h2>${esc(c.name)} 시세 흐름 (${y0}년~)</h2><div class="box">
+<svg viewBox="0 0 ${W} ${Hh}" width="100%" role="img" aria-label="${esc(c.name)} ${y0}년부터 월별 중위 거래가 그래프" style="max-height:180px"><polyline points="${line}" fill="none" stroke="#e8364a" stroke-width="2.5"/></svg>
+<div class="kpi" style="margin-top:8px"><div><small>역대 최고 (월 중위)</small><b>${won(peak[1])}</b><small>${ymS(peak[0])}</small></div><div><small>최고가 대비 지금</small><b>${fromPeak >= 0 ? '+' : ''}${fromPeak.toFixed(1)}%</b><small>${ymS(lastv[0])} ${won(lastv[1])}</small></div><div><small>${y0}년 대비</small><b>${g >= 0 ? '+' : ''}${g.toFixed(0)}%</b><small>연 중위가 기준</small></div>${jl ? `<div><small>최근 전세 중위가</small><b>${won(jl[1])}</b><small>전세가율 약 ${jr.toFixed(0)}%</small></div>` : ''}</div>
+<table style="margin-top:12px"><tr><th>연도</th><th>연 중위 거래가</th><th>거래 있는 달</th></tr>${years.slice().reverse().map((y) => `<tr><td>${y}년</td><td>${won(medv(byY[y]))}</td><td>${byY[y].length}개월</td></tr>`).join('')}</table>
+<p class="sub" style="margin:8px 0 0">대표 면적(${c.band}㎡ 안팎) 월별 중위 거래가로 계산했어요. 국토교통부 실거래가 기준.</p></div>`;
+}
 
 async function loadData(env, request) {
   if (CACHE && Date.now() - CACHE.at < 10 * 60 * 1000) return CACHE;
@@ -79,7 +115,7 @@ function page({ title, desc, canonical, body, ld }) {
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>${CSS}</style>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` : ''}</head>
 <body><header><a href="/">🏠 손품협회</a>${NAV}</header><main>${body}</main>
-<footer>실거래 자료: 국토교통부 실거래가 공개시스템 · 손품협회는 공개 자료를 정리해 보여 주는 서비스이며 투자 권유가 아닙니다.<br><a href="/apt/">전국 아파트 단지 전체 목록</a> · <a href="/rank/">아파트 순위</a> · <a href="/calc/">부동산 계산기</a> · <a href="/cheongyak/">청약 일정</a> · <a href="/weekly">이번 주 핫이슈</a> · <a href="/">손품협회 홈</a></footer><script>(function(){try{if(localStorage.getItem('sonpum_admin'))return;var v=localStorage.getItem('sonpum_vid');if(!v){try{v=(JSON.parse(localStorage.getItem('sonpum_v1'))||{}).vid}catch(e){}}if(!v){v=Math.random().toString(36).slice(2,10)+Date.now().toString(36)}localStorage.setItem('sonpum_vid',v);
+<footer>실거래 자료: 국토교통부 실거래가 공개시스템 · 손품협회는 공개 자료를 정리해 보여 주는 서비스이며 투자 권유가 아닙니다.<br><a href="/apt/">전국 아파트 단지 전체 목록</a> · <a href="/rank/">아파트 순위</a> · <a href="/calc/">부동산 계산기</a> · <a href="/cheongyak/">청약 일정</a> · <a href="/weekly">이번 주 핫이슈</a> · <a href="/quiz">오늘의 집값 퀴즈</a> · <a href="/">손품협회 홈</a></footer><script>(function(){try{if(localStorage.getItem('sonpum_admin'))return;var v=localStorage.getItem('sonpum_vid');if(!v){try{v=(JSON.parse(localStorage.getItem('sonpum_v1'))||{}).vid}catch(e){}}if(!v){v=Math.random().toString(36).slice(2,10)+Date.now().toString(36)}localStorage.setItem('sonpum_vid',v);
 var sid=sessionStorage.getItem('sp_sid');if(!sid){sid=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);sessionStorage.setItem('sp_sid',sid)}
 var pg=decodeURIComponent(location.pathname),T=Date.now();function S(o,b){o.vid=v;o.sid=sid;var j=JSON.stringify(o);if(b&&navigator.sendBeacon){navigator.sendBeacon('/api/track',new Blob([j],{type:'application/json'}));return}fetch('/api/track',{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:j}).catch(function(){})}
 if(!sessionStorage.getItem('sp_v')){sessionStorage.setItem('sp_v','1');var r='',k='',x='',sr='';try{if(document.referrer){var u=new URL(document.referrer);r=u.hostname.replace(/^www\./,'');if(r===location.hostname)r='';k=u.searchParams.get('query')||u.searchParams.get('q')||u.searchParams.get('keyword')||'';if(r&&!/search\.|google\.|bing\.|zum\./.test(r)&&u.pathname.length>1)x=decodeURIComponent(u.pathname).slice(0,80)}var qs=new URLSearchParams(location.search);sr=qs.get('s')==='a'?'share_apt':(qs.get('utm_source')||'')}catch(e){}
@@ -88,7 +124,7 @@ S({type:'page',target:pg});document.addEventListener('visibilitychange',function
 document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^="http"]');if(a&&a.hostname!==location.hostname)S({type:'out',target:a.hostname.replace(/^www\./,''),extra:(a.textContent||'').trim().slice(0,40)})},true)}catch(e){}})();</script></body></html>`;
 }
 
-function detail(c, all, up, origin, posts = [], pol = { regions: [], updated: '' }) {
+function detail(c, all, up, origin, posts = [], pol = { regions: [], updated: '' }, hist = null) {
   const url = `${origin}/apt/${c.id}`;
   const s = c.series, last = s[s.length - 1], first = s[0];
   const chg = last && first && first.p ? ((last.p - first.p) / first.p * 100) : null;
@@ -102,6 +138,8 @@ function detail(c, all, up, origin, posts = [], pol = { regions: [], updated: ''
   const faq = [];
   if (last) faq.push([`${c.name} 최근 실거래가는 얼마인가요?`, `${ym(last.m)} 기준 전용 ${c.band}㎡ 안팎 매매의 중위 거래가는 ${won(last.p)}입니다(국토교통부 실거래가 기준).`]);
   if (chg != null) faq.push([`${c.name} 1년 동안 집값이 얼마나 변했나요?`, `${ym(first.m)} ${won(first.p)}에서 ${ym(last.m)} ${won(last.p)}으로 ${chg >= 0 ? '+' : ''}${chg.toFixed(1)}% 변했습니다.`]);
+  if (hist && hist.s && hist.s.length >= 12) { const hs = hist.s.filter((x) => x[1] > 0); const pk = hs.reduce((a, b) => (b[1] > a[1] ? b : a)); faq.push([`${c.name} 최고가는 얼마였나요?`, `대표 면적 월 중위 거래가 기준 역대 최고는 20${pk[0].slice(0, 2)}년 ${+pk[0].slice(2)}월 ${won(pk[1])}입니다.`]);
+    const hj = (hist.j || []).filter((x) => x[1] > 0); if (hj.length) { const jl = hj[hj.length - 1]; faq.push([`${c.name} 전세가는 얼마인가요?`, `20${jl[0].slice(0, 2)}년 ${+jl[0].slice(2)}월 전세 중위 거래가는 ${won(jl[1])}입니다.`]); } }
   faq.push([`${c.name}는 어디에 있고 언제 지어졌나요?`, `${where}${c.road ? ' (' + c.road + ')' : ''}에 있으며 ${c.built}년에 준공했습니다.`]);
   const ld = [
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
@@ -121,6 +159,7 @@ function detail(c, all, up, origin, posts = [], pol = { regions: [], updated: ''
 <div><small>최근 최고 거래</small><b>${hi ? won(hi.p) : '-'}</b></div></div>
 <a class="cta" href="/?cx=${c.id}">🗺 손품협회에서 이 단지 랜선 임장하기</a>
 ${costBox(c, last, pol)}
+${histBox(c, hist)}
 ${s.length ? `<h2>월별 중위 거래가 (전용 ${c.band}㎡ 안팎)</h2><div class="box"><table><tr><th>월</th><th>중위 거래가</th></tr>${s.slice().reverse().map(x => `<tr><td>${ym(x.m)}</td><td>${won(x.p)}</td></tr>`).join('')}</table></div>` : ''}
 ${c.recent.length ? `<h2>최근 실거래</h2><div class="box"><table><tr><th>계약일</th><th>전용면적</th><th>층</th><th>거래가</th></tr>${c.recent.map(r => `<tr><td>${ymd(r.d)}</td><td>${r.a}㎡ (약 ${pyeong(r.a)}평)</td><td>${r.f}층</td><td>${won(r.p)}</td></tr>`).join('')}</table></div>` : ''}
 ${c.videos.length ? `<h2>${esc(c.name)} 임장 영상</h2><div class="box"><ul>${c.videos.map(v => `<li><a href="https://www.youtube.com/watch?v=${esc(v.id)}" rel="nofollow noopener" target="_blank">${esc(v.t)}</a> <span class="sub">· ${esc(v.ch)}</span></li>`).join('')}</ul></div>` : ''}
@@ -226,6 +265,6 @@ export async function onRequest({ request, env, params }) {
   }
   const c = cx[+seg];
   if (!/^\d+$/.test(seg) || !c) return new Response(page({ title: '단지를 찾을 수 없어요 | 손품협회', desc: '', canonical: origin + '/apt/', body: '<h1>단지를 찾을 수 없어요</h1><p><a href="/apt/">전체 목록 보기</a></p>' }), { status: 404, headers });
-  const [posts, pol] = await Promise.all([cxPosts(env, c.id), loadPolicy(env, request)]);
-  return new Response(detail(c, cx, up, origin, posts, pol), { headers: { ...headers, 'cache-control': 'public, max-age=600' } });
+  const [posts, pol, hf] = await Promise.all([cxPosts(env, c.id), loadPolicy(env, request), loadHist(env, request, areaKey(c))]);
+  return new Response(detail(c, cx, up, origin, posts, pol, hf ? hf[String(c.id)] : null), { headers: { ...headers, 'cache-control': 'public, max-age=600' } });
 }

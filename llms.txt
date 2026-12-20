@@ -12,6 +12,7 @@
 - [아파트 순위](https://sonpum.pages.dev/rank/): 전국·17개 시도별 1년 상승률·하락률·거래량·평당가 TOP 50 (예: /rank/상승률/서울), 매일 갱신
 - [청약 정보](https://sonpum.pages.dev/cheongyak/): 청약 접수 일정(/cheongyak/일정), 최근 90일 경쟁률 순위(/cheongyak/경쟁률), 무순위·줍줍(/cheongyak/줍줍), 월별 입주 예정(/cheongyak/입주). 청약홈 공공데이터 매일 갱신
 - [이번 주 부동산 핫이슈](https://sonpum.pages.dev/weekly): 시도별 1년 상승 1위 단지, 최근 2주 최고가 거래, 다가오는 청약
+- [오늘의 집값 퀴즈](https://sonpum.pages.dev/quiz): 매일 바뀌는 "어느 아파트가 더 비쌀까" 5문제
 - [부동산 계산기](https://sonpum.pages.dev/calc/): 취득세 계산기, 중개수수료(복비) 계산기, 주택담보대출 이자 계산기, 평수 계산기. 단지별 페이지에도 최근 중위가 기준 취득세·중개보수·규제지역·대출 한도가 계산돼 있음
 - [손품 분석실](https://sonpum.pages.dev/?v=lab): 지역 가격지수, 거래량 증감, 전세가율, 흐름분석, 입주·분양, 미분양·인구이동, 소득
 - [손품협회 홈](https://sonpum.pages.dev/): 임장 지도, 단지 찾기, 영상 피드, 부동산 놀이터(집값 맞히기·예산 계산기·연봉 대비 집값), 라운지(커뮤니티), 실시간 채팅

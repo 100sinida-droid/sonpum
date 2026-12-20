@@ -93,7 +93,7 @@ main{max-width:860px;margin:0 auto;padding:24px 18px 60px}h1{font-size:26px;marg
 ul.links{columns:2;padding-left:18px}ul.links li{break-inside:avoid;margin:3px 0}footer{color:#888;font-size:12.5px;text-align:center;padding:30px 10px}
 @media(max-width:600px){ul.links{columns:1}h1{font-size:22px}}`;
 
-export const NAV = `<nav><a href="/apt/">단지 실거래가</a> <a href="/rank/">아파트 순위</a> <a href="/calc/">부동산 계산기</a> <a href="/cheongyak/">청약 일정</a> <a href="/weekly">이번 주 핫이슈</a></nav>`;
+export const NAV = `<nav><a href="/apt/">단지 실거래가</a> <a href="/rank/">아파트 순위</a> <a href="/calc/">부동산 계산기</a> <a href="/cheongyak/">청약 일정</a> <a href="/weekly">이번 주 핫이슈</a> <a href="/quiz">오늘의 퀴즈</a></nav>`;
 
 // 방문 통계 (기존 /apt 페이지와 같은 기록 방식)
 const TRACK = `<script>(function(){try{if(localStorage.getItem('sonpum_admin'))return;var v=localStorage.getItem('sonpum_vid');if(!v){v=Math.random().toString(36).slice(2,10)+Date.now().toString(36);localStorage.setItem('sonpum_vid',v)}
@@ -111,7 +111,7 @@ export function page({ title, desc, canonical, body, ld, script }) {
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>${CSS}</style>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` : ''}</head>
 <body><header><a href="/">🏠 손품협회</a>${NAV}</header><main>${body}</main>
-<footer>실거래 자료: 국토교통부 실거래가 공개시스템 · 손품협회는 공개 자료를 정리해 보여 주는 서비스이며 투자 권유가 아닙니다.<br><a href="/apt/">전국 아파트 실거래가</a> · <a href="/rank/">아파트 순위</a> · <a href="/calc/">부동산 계산기</a> · <a href="/cheongyak/">청약 일정·경쟁률</a> · <a href="/weekly">이번 주 핫이슈</a> · <a href="/">손품협회 홈</a></footer>${script || ''}${TRACK}</body></html>`;
+<footer>실거래 자료: 국토교통부 실거래가 공개시스템 · 손품협회는 공개 자료를 정리해 보여 주는 서비스이며 투자 권유가 아닙니다.<br><a href="/apt/">전국 아파트 실거래가</a> · <a href="/rank/">아파트 순위</a> · <a href="/calc/">부동산 계산기</a> · <a href="/cheongyak/">청약 일정·경쟁률</a> · <a href="/weekly">이번 주 핫이슈</a> · <a href="/quiz">오늘의 집값 퀴즈</a> · <a href="/">손품협회 홈</a></footer>${script || ''}${TRACK}</body></html>`;
 }
 
 export const faqLd = (faq) => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
